@@ -43,11 +43,16 @@ namespace KeyTempo
         List<Step> prev;
         string prevTarget;
         static readonly string[] actions={"Tap","Down","Up","Wait"};
-        static readonly string[] actionNames={"轻按","按下","松开","等待"};
+        static readonly string[] zhActions={"轻按","按下","松开","等待"};
+        static readonly string[] enActions={"Tap","Press","Release","Wait"};
+        static string[] actionNames { get{return Ui.English?enActions:zhActions;} }
         public static Window View(string name)
         {
-            using(var x=Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
-                return (Window)XamlReader.Load(x);
+            using(var x=Assembly.GetExecutingAssembly().GetManifestResourceStream(name)){
+                var w=(Window)XamlReader.Load(x);
+                Ui.Apply(w);
+                return w;
+            }
         }
         T Get<T>(string id) where T:FrameworkElement {return (T)win.FindName(id);}
         Button B(string id){return Get<Button>(id);}
@@ -72,12 +77,14 @@ namespace KeyTempo
             win=w;home=folder;grid=Get<DataGrid>("Steps");library=Get<ListBox>("Library");
             Directory.CreateDirectory(home);
             InitSessions();
+            SetHeaders();
+            Click("SwitchLanguage",SwitchLanguage);
             Click("New",()=>{if(Confirm())SetDoc(new Macro(),null);});
             Click("Open",Browse);
             Click("Save",()=>Save(false));Click("SaveAs",()=>Save(true));
             Click("Folder",()=>Process.Start(new ProcessStartInfo(home){UseShellExecute=true}));
             Click("Practice",Practice);
-            Click("Minute",()=>{Mode.SelectedIndex=0;TBox("Duration").Text="04:00:00";TBox("Period").Text="60";Status("每分钟一次","从第一轮开始计时，4 小时最多 240 轮。随机偏移和按键保持原设置。");});
+            Click("Minute",()=>{Mode.SelectedIndex=0;TBox("Duration").Text="04:00:00";TBox("Period").Text="60";Status(Ui.T("每分钟一次","Every minute"),Ui.T("从第一轮开始计时，4 小时最多 240 轮。随机偏移和按键保持原设置。","Up to 240 rounds in 4 hours. Your steps and random offset stay the same."));});
             Click("Unpin",()=>{BindTarget("");Dirty();});
             Click("LeftClick",()=>InsertClick(1));Click("RightClick",()=>InsertClick(2));
             Click("Add",()=>Editor(-1,false));Click("AddWait",()=>Editor(-1,true));
@@ -85,7 +92,7 @@ namespace KeyTempo
             Click("Duplicate",()=>Modify("duplicate"));Click("Delete",()=>Modify("delete"));
             Click("Up",()=>Modify("up"));Click("Down",()=>Modify("down"));
             Click("Clear",()=>{Remember();steps.Clear();Draw(-1);});
-            Click("Undo",()=>{if(prev!=null){steps=prev;prev=null;BindTarget(prevTarget);Draw(0);Status("已撤销","已恢复上一步编辑前的动作和目标程序。");}});
+            Click("Undo",()=>{if(prev!=null){steps=prev;prev=null;BindTarget(prevTarget);Draw(0);Status(Ui.T("已撤销","Undone"),Ui.T("已恢复上一步编辑前的动作和目标程序。","Restored the previous steps and target."));}});
             grid.SelectionChanged+=(s,e)=>RowState();
             grid.MouseDoubleClick+=(s,e)=>{if(grid.SelectedIndex>=0 && ItemsControl.ContainerFromElement(grid,e.OriginalSource as DependencyObject) is DataGridRow)Safe(()=>Editor(grid.SelectedIndex,false));};
             library.SelectionChanged+=(s,e)=>{
@@ -121,9 +128,39 @@ namespace KeyTempo
             SetDoc(new Macro(),null);
             if(!String.IsNullOrEmpty(arg))Safe(()=>LoadFile(arg));
         }
+        void SetHeaders()
+        {
+            string[] names=Ui.English?new[]{"No.","Delay before (ms)","Key / button","Action","Elapsed"}:
+                new[]{"序号","执行前等待（毫秒）","按键","动作","累计时间"};
+            for(int i=0;i<names.Length;i++)grid.Columns[i].Header=names[i];
+        }
+        void Ready()
+        {
+            Status(Ui.T("就绪","Ready"),Ui.T("在目标窗口按 F8 录制，按 F9 回放。点击上方按钮后有 3 秒切换窗口。","In the target window, press F8 to record or F9 to play. The buttons give you 3 seconds to switch windows."));
+        }
+        void SwitchLanguage()
+        {
+            bool rename=file==null && TBox("ScriptName").Text==Ui.DefaultName;
+            int index=grid.SelectedIndex;
+            Ui.English=!Ui.English;
+            if(rename){
+                var original=new Macro();
+                saved=Scripts.Encode(original);
+                TBox("ScriptName").Text=Ui.DefaultName;
+            }
+            Ui.Apply(win);SetHeaders();ModeUI();BindTarget(target);
+            Draw(index);ReloadLibrary();Ready();LocalizeSession();
+            try{Ui.Save();}
+            catch(IOException){PreferenceWarning();}
+            catch(UnauthorizedAccessException){PreferenceWarning();}
+        }
+        void PreferenceWarning()
+        {
+            Status(Ui.T("已切换语言","Language changed"),Ui.T("无法保存语言设置，下次启动时将重新读取。","Could not save your language preference for the next launch."));
+        }
         void BindTarget(string process)
         {
-            target=process;Label("Target").Text=String.IsNullOrEmpty(target)?"开始时的前台窗口":target;
+            target=process;Label("Target").Text=String.IsNullOrEmpty(target)?Ui.T("开始时的前台窗口","Active window at start"):target;
             Label("Target").ToolTip=Label("Target").Text;
             B("Unpin").Visibility=target.Length==0?Visibility.Collapsed:Visibility.Visible;
         }
@@ -133,7 +170,7 @@ namespace KeyTempo
         }
         int Number(string id,int min,int max,string name)
         {
-            int n;if(!Int32.TryParse(TBox(id).Text.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out n)||n<min||n>max)throw new InvalidDataException(name+"请填写 "+min+" 到 "+max+" 的整数。");
+            int n;if(!Int32.TryParse(TBox(id).Text.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out n)||n<min||n>max)throw new InvalidDataException(Ui.F("{0}请填写 {1} 到 {2} 的整数。","Enter a whole number from {1} to {2} for {0}.",name,min,max));
             return n;
         }
         public static int ParseDuration(string value)
@@ -141,14 +178,14 @@ namespace KeyTempo
             string[] parts=value.Trim().Replace('：',':').Split(':');
             int h,m,s;
             if(parts.Length!=3||!int.TryParse(parts[0],out h)||!int.TryParse(parts[1],out m)||!int.TryParse(parts[2],out s)
-                ||h<0||h>999||m<0||m>59||s<0||s>59||h+m+s==0)throw new InvalidDataException("总时长请用 时:分:秒 格式，例如 00:05:00。");
+                ||h<0||h>999||m<0||m>59||s<0||s>59||h+m+s==0)throw new InvalidDataException(Ui.T("总时长请用 时:分:秒 格式，例如 00:05:00。","Enter a duration in hh:mm:ss, such as 00:05:00."));
             return h*3600+m*60+s;
         }
         public static int ParsePeriod(string text)
         {
             decimal x;
             if(!Decimal.TryParse(text.Trim().Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out x)||x<0||x>86400||x*1000!=Decimal.Truncate(x*1000))
-                throw new InvalidDataException("每轮起点间隔可填 0 至 86400 秒，最多三位小数。填 0 表示连续执行。");
+                throw new InvalidDataException(Ui.T("每轮起点间隔可填 0 至 86400 秒，最多三位小数。填 0 表示连续执行。","Enter 0 to 86400 seconds with up to three decimal places. Use 0 for continuous playback."));
             return (int)(x*1000);
         }
         Macro Build()
@@ -156,9 +193,9 @@ namespace KeyTempo
             Macro d=new Macro();d.Name=TBox("ScriptName").Text.Trim();d.Target=target;
             d.Mode=Mode.SelectedIndex==1?"Count":Mode.SelectedIndex==2?"Once":"Timed";
             try{d.DurationSec=ParseDuration(TBox("Duration").Text);}catch(InvalidDataException){if(d.Mode=="Timed")throw;}
-            try{d.Rounds=Number("Rounds",1,1000000,"次数");}catch(InvalidDataException){if(d.Mode=="Count")throw;}
+            try{d.Rounds=Number("Rounds",1,1000000,Ui.T("次数","rounds"));}catch(InvalidDataException){if(d.Mode=="Count")throw;}
             try{d.PeriodMs=ParsePeriod(TBox("Period").Text);}catch(InvalidDataException){if(d.Mode!="Once")throw;}
-            d.JitterMs=Box("Vary").IsChecked==true?Number("Jitter",1,60000,"随机偏移"):0;
+            d.JitterMs=Box("Vary").IsChecked==true?Number("Jitter",1,60000,Ui.T("随机偏移","random offset")):0;
             d.Mouse=Box("Mouse").IsChecked==true;
             d.Steps=steps;
             d.Check(false);
@@ -167,7 +204,7 @@ namespace KeyTempo
         void ModeUI()
         {
             int j=Mode.SelectedIndex;
-            Label("LengthLabel").Text=j==1?"循环次数":"总时长（时:分:秒）";
+            Label("LengthLabel").Text=j==1?Ui.T("循环次数","Rounds"):Ui.T("总时长（时:分:秒）","Duration (hh:mm:ss)");
             TBox("Duration").Visibility=j==1?Visibility.Collapsed:Visibility.Visible;
             TBox("Rounds").Visibility=j==1?Visibility.Visible:Visibility.Collapsed;
             TBox("Period").IsEnabled=TBox("Duration").IsEnabled=j!=2;
@@ -187,7 +224,7 @@ namespace KeyTempo
                 Box("Mouse").IsChecked=doc.Mouse;Box("Vary").IsChecked=doc.JitterMs>0;
                 ModeUI();Draw(steps.Count>0?0:-1);saved=Scripts.Encode(Build());
                 ReloadLibrary();
-                Status("就绪","在目标窗口按 F8 录制，按 F9 回放。点击上方按钮后有 3 秒切换窗口。");
+                Ready();
             }finally{loading=false;Dirty();}
         }
         bool Changed()
@@ -206,7 +243,7 @@ namespace KeyTempo
             if(!Changed())return true;
             MessageBoxResult r;
             modal=true;
-            try{r=MessageBox.Show(win,"当前脚本有未保存的改动。要先保存吗？","KeyTempo",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);}
+            try{r=MessageBox.Show(win,Ui.T("当前脚本有未保存的改动。要先保存吗？","Save changes to the current script?"),"KeyTempo",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);}
             finally{modal=false;}
             return r==MessageBoxResult.No || r==MessageBoxResult.Yes && Save(false);
         }
@@ -225,8 +262,8 @@ namespace KeyTempo
                 foreach(var f in new DirectoryInfo(home).GetFiles("*.json").OrderByDescending(f=>f.LastWriteTimeUtc)){
                     try{
                         Macro m=Scripts.Load(f.FullName);
-                        string len=m.Mode=="Timed"?Time(m.DurationSec):m.Mode=="Count"?m.Rounds+" 次":"单次";
-                        rows.Add(new LibraryRow{File=f.FullName,Name=m.Name,Note=m.Steps.Count+" 步    ·    "+len});
+                        string len=m.Mode=="Timed"?Time(m.DurationSec):m.Mode=="Count"?Ui.Rounds(m.Rounds):Ui.T("单次","Once");
+                        rows.Add(new LibraryRow{File=f.FullName,Name=m.Name,Note=Ui.Steps(m.Steps.Count)+"    ·    "+len});
                     }catch{ }
                 }
                 library.ItemsSource=rows;Label("LibraryCount").Text=rows.Count.ToString();
@@ -236,14 +273,14 @@ namespace KeyTempo
         }
         void Browse()
         {
-            var d=new OpenFileDialog{Title="打开 KeyTempo 脚本",InitialDirectory=home,Filter="KeyTempo 脚本 (*.json)|*.json"};
+            var d=new OpenFileDialog{Title=Ui.T("打开 KeyTempo 脚本","Open a KeyTempo script"),InitialDirectory=home,Filter=Ui.T("KeyTempo 脚本 (*.json)|*.json","KeyTempo scripts (*.json)|*.json")};
             bool ok;modal=true;
             try{ok=d.ShowDialog(win)==true;}finally{modal=false;}
             if(ok)LoadFile(d.FileName);
         }
         void LoadFile(string path)
         {
-            if(!String.Equals(Path.GetExtension(path),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("请选择 KeyTempo 的 JSON 脚本。");
+            if(!String.Equals(Path.GetExtension(path),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException(Ui.T("请选择 KeyTempo 的 JSON 脚本。","Select a KeyTempo JSON script."));
             var doc=Scripts.Load(path);
             if(Confirm())SetDoc(doc,Path.GetFullPath(path));
         }
@@ -253,16 +290,16 @@ namespace KeyTempo
             string path=file;
             if(copy||file==null){
                 string proposal=String.Concat(doc.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c)).Trim('.');
-                if(copy)proposal+=" - 副本";
-                var d=new SaveFileDialog{FileName=proposal+".json",Title="保存独立脚本",Filter="KeyTempo 脚本 (*.json)|*.json",InitialDirectory=home,AddExtension=true,DefaultExt=".json",OverwritePrompt=true};
+                if(copy)proposal+=Ui.T(" - 副本"," - Copy");
+                var d=new SaveFileDialog{FileName=proposal+".json",Title=Ui.T("保存独立脚本","Save script"),Filter=Ui.T("KeyTempo 脚本 (*.json)|*.json","KeyTempo scripts (*.json)|*.json"),InitialDirectory=home,AddExtension=true,DefaultExt=".json",OverwritePrompt=true};
                 modal=true;
                 try{if(d.ShowDialog(win)!=true)return false;}finally{modal=false;}
                 path=d.FileName;
-                if(!path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("脚本请用 .json 扩展名。");
+                if(!path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException(Ui.T("脚本请用 .json 扩展名。","Use the .json extension for scripts."));
                 doc.Name=Path.GetFileNameWithoutExtension(path);if(doc.Name.Length>80)doc.Name=doc.Name.Substring(0,80);
             }
             Scripts.Write(path,doc);file=path;saved=Scripts.Encode(doc);TBox("ScriptName").Text=doc.Name;
-            ReloadLibrary();Dirty();Status("已保存",path);return true;
+            ReloadLibrary();Dirty();Status(Ui.T("已保存","Saved"),path);return true;
         }
         void Remember()
         {
@@ -273,14 +310,14 @@ namespace KeyTempo
             var rows=new List<Row>();long time=0;
             foreach(var s in steps){
                 time+=s.DelayMs;
-                rows.Add(new Row{No=rows.Count+1,Delay=s.DelayMs,Button=s.Action=="Wait"?"—":s.Key,Act=s.Action=="Tap"&&Keys.Mouse(Keys.Map[s.Key])?"单击":actionNames[Array.IndexOf(actions,s.Action)],At=(time/1000.0).ToString("0.000")+" s"});
+                rows.Add(new Row{No=rows.Count+1,Delay=s.DelayMs,Button=s.Action=="Wait"?"—":Ui.KeyName(s.Key),Act=s.Action=="Tap"&&Keys.Mouse(Keys.Map[s.Key])?Ui.T("单击","Click"):actionNames[Array.IndexOf(actions,s.Action)],At=(time/1000.0).ToString("0.000")+" s"});
                 if(s.Action=="Tap")time+=55;
             }
             grid.ItemsSource=rows;
             grid.SelectedIndex=Math.Min(index,steps.Count-1);
             if(grid.SelectedIndex>=0)grid.ScrollIntoView(grid.SelectedItem);
             Get<StackPanel>("EmptySteps").Visibility=steps.Count>0?Visibility.Collapsed:Visibility.Visible;
-            Label("Summary").Text=steps.Count+" 步    ·    "+(time/1000.0).ToString("0.###")+" 秒 / 轮";
+            Label("Summary").Text=Ui.Steps(steps.Count)+"    ·    "+(time/1000.0).ToString("0.###")+Ui.T(" 秒 / 轮"," s / round");
             RowState();Dirty();
         }
         void RowState()
@@ -294,7 +331,7 @@ namespace KeyTempo
         void Modify(string op)
         {
             int i=grid.SelectedIndex;if(i<0)return;
-            if(op=="duplicate"&&steps.Count>=Macro.Limit)throw new InvalidOperationException("已达到脚本步数上限。");
+            if(op=="duplicate"&&steps.Count>=Macro.Limit)throw new InvalidOperationException(Ui.T("已达到脚本步数上限。","This script has reached the step limit."));
             Remember();
             if(op=="delete")steps.RemoveAt(i);
             else if(op=="duplicate"){steps.Insert(i+1,steps[i].Copy());i++;}
@@ -307,55 +344,57 @@ namespace KeyTempo
         }
         void InsertClick(int vk)
         {
-            if(steps.Count>=Macro.Limit)throw new InvalidOperationException("已达到脚本步数上限。");
+            if(steps.Count>=Macro.Limit)throw new InvalidOperationException(Ui.T("已达到脚本步数上限。","This script has reached the step limit."));
             Remember();
             int i=grid.SelectedIndex<0?steps.Count:grid.SelectedIndex+1;
             steps.Insert(i,new Step(i==0?0:150,"Tap",Keys.Names[vk]));
             Draw(i);
-            Status("已添加"+Keys.Names[vk],"回放时点击指针所在位置，移出目标窗口会停止点击。双击该行可修改等待时间。");
+            Status(Ui.T("已添加"+Keys.Names[vk],vk==1?"Left click added":"Right click added"),Ui.T("回放时点击指针所在位置，移出目标窗口会停止点击。双击该行可修改等待时间。","Clicks use the current pointer position. A click outside the target stops playback. Double-click a row to edit its delay."));
         }
         void Editor(int index,bool wait)
         {
-            if(index<0&&steps.Count>=Macro.Limit)throw new InvalidOperationException("已达到脚本步数上限。");
+            if(index<0&&steps.Count>=Macro.Limit)throw new InvalidOperationException(Ui.T("已达到脚本步数上限。","This script has reached the step limit."));
             Step input=index<0?new Step(wait?1000:steps.Count>0?150:0,wait?"Wait":"Tap","E"):steps[index];
-            var w=View("Edit.xaml");w.Owner=win;w.Title=index<0?"添加动作":"编辑第 "+(index+1)+" 步";
+            var w=View("Edit.xaml");w.Owner=win;w.Title=index<0?Ui.T("添加动作","Add step"):Ui.F("编辑第 {0} 步","Edit step {0}",index+1);
             var delay=(TextBox)w.FindName("Delay");
             var key=(ComboBox)w.FindName("KeyName");
             var act=(ComboBox)w.FindName("ActionName");
             var pick=(Button)w.FindName("Pick");
             var sub=(TextBlock)w.FindName("Hint");
             var ok=(Button)w.FindName("OK");
-            key.ItemsSource=Keys.Map.Keys.OrderByDescending(k=>Keys.Mouse(Keys.Map[k])).ToArray();key.SelectedItem=input.Key;
+            key.DisplayMemberPath="Label";key.SelectedValuePath="Id";
+            key.ItemsSource=Keys.Map.Keys.OrderByDescending(k=>Keys.Mouse(Keys.Map[k])).Select(k=>new {Id=k,Label=Ui.KeyName(k)}).ToArray();
+            key.SelectedValue=input.Key;
             delay.Text=input.DelayMs.ToString(CultureInfo.InvariantCulture);
             act.ItemsSource=actionNames;
             Action hint=()=>{
                 pick.IsEnabled=key.IsEnabled=act.SelectedIndex!=3;
-                bool mouse=key.SelectedItem!=null && Keys.Mouse(Keys.Map[(string)key.SelectedItem]);
-                sub.Text=act.SelectedIndex==3?"只等待，不发送按键。":act.SelectedIndex!=0?"按下与松开配合使用，可以实现长按和组合键。":mouse?"轻按鼠标键会单击一次，位置取决于回放时的指针。":"轻按会自动按下并在约 55 毫秒后松开。";
+                bool mouse=key.SelectedValue!=null && Keys.Mouse(Keys.Map[(string)key.SelectedValue]);
+                sub.Text=act.SelectedIndex==3?Ui.T("只等待，不发送按键。","Wait without sending input."):act.SelectedIndex!=0?Ui.T("按下与松开配合使用，可以实现长按和组合键。","Use Press and Release for held keys and key combinations."):mouse?Ui.T("轻按鼠标键会单击一次，位置取决于回放时的指针。","Tap clicks once at the current pointer position."):Ui.T("轻按会自动按下并在约 55 毫秒后松开。","Tap releases the key after about 55 ms.");
             };
             act.SelectionChanged+=(s,e)=>hint();
             key.SelectionChanged+=(s,e)=>hint();
             act.SelectedIndex=Array.IndexOf(actions,input.Action);
             bool listen=false;
             InputMethod.SetIsInputMethodEnabled(pick,false);
-            pick.Click+=(s,e)=>{listen=true;pick.Content="请按键…";pick.Focus();};
+            pick.Click+=(s,e)=>{listen=true;pick.Content=Ui.T("请按键…","Press a key…");pick.Focus();};
             w.PreviewMouseDown+=(s,e)=>{
                 if(!listen)return;
                 int vk=e.ChangedButton==MouseButton.Left?1:e.ChangedButton==MouseButton.Right?2:e.ChangedButton==MouseButton.Middle?4:e.ChangedButton==MouseButton.XButton1?5:6;
-                e.Handled=true;listen=false;key.SelectedItem=Keys.Names[vk];pick.Content="按键识别";delay.Focus();delay.SelectAll();
+                e.Handled=true;listen=false;key.SelectedValue=Keys.Names[vk];pick.Content=Ui.T("按键识别","Detect key");delay.Focus();delay.SelectAll();
             };
             w.PreviewKeyDown+=(s,e)=>{
                 if(!listen)return;
                 e.Handled=true;
                 int vk=KeyInterop.VirtualKeyFromKey(RealKey(e));
-                if(Keys.Names.ContainsKey(vk)){key.SelectedItem=Keys.Names[vk];listen=false;pick.Content="按键识别";delay.Focus();delay.SelectAll();}
-                else sub.Text="该键为保留键或不可用。";
+                if(Keys.Names.ContainsKey(vk)){key.SelectedValue=Keys.Names[vk];listen=false;pick.Content=Ui.T("按键识别","Detect key");delay.Focus();delay.SelectAll();}
+                else sub.Text=Ui.T("该键为保留键或不可用。","This key is reserved or unavailable.");
             };
             Step output=null;
             ok.Click+=(s,e)=>{
                 int ms;
-                if(!Int32.TryParse(delay.Text.Trim(),out ms)||ms<0||ms>86400000){sub.Text="等待时间须为 0 至 86400000 毫秒的整数。";return;}
-                output=new Step(ms,actions[act.SelectedIndex],(string)key.SelectedItem);w.DialogResult=true;
+                if(!Int32.TryParse(delay.Text.Trim(),out ms)||ms<0||ms>86400000){sub.Text=Ui.T("等待时间须为 0 至 86400000 毫秒的整数。","Enter a whole number from 0 to 86400000 ms.");return;}
+                output=new Step(ms,actions[act.SelectedIndex],(string)key.SelectedValue);w.DialogResult=true;
             };
             modal=true;
             try{if(w.ShowDialog()!=true)return;}finally{modal=false;}

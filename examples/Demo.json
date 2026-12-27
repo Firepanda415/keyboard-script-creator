@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Name": "练习 · 只回放三轮",
+  "Name": "Demo",
   "Target": "KeyTempo",
   "Mode": "Count",
   "DurationSec": 14400,

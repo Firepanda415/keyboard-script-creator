@@ -24,7 +24,7 @@ namespace KeyTempo
     public sealed class Macro
     {
         [DataMember(Order=0,IsRequired=true)] public int Version=1;
-        [DataMember(Order=1)] public string Name="新脚本";
+        [DataMember(Order=1)] public string Name=Ui.DefaultName;
         [DataMember(Order=2)] public string Target="";
         [DataMember(Order=3)] public string Mode="Timed";
         [DataMember(Order=4)] public int DurationSec=14400;
@@ -39,28 +39,28 @@ namespace KeyTempo
         public void Check(bool playable)
         {
             if(Version!=1 || String.IsNullOrWhiteSpace(Name) || Name.Length>80 || Target==null || Target.Length>255 || Array.IndexOf(Modes,Mode)<0)
-                throw new InvalidDataException("脚本格式或名称不正确。");
+                throw new InvalidDataException(Ui.T("脚本格式或名称不正确。","Invalid script format or name."));
             if(DurationSec<1 || DurationSec>3599999 || Rounds<1 || Rounds>1000000 || PeriodMs<0 || PeriodMs>86400000 || JitterMs<0 || JitterMs>60000)
-                throw new InvalidDataException("请检查时长、次数、循环间隔和随机偏移。");
-            if(Steps==null || Steps.Count>Limit) throw new InvalidDataException("每个脚本最多可保存 10000 步。");
-            if(playable && Steps.Count==0) throw new InvalidDataException("请先录制，或点击「添加按键」。");
+                throw new InvalidDataException(Ui.T("请检查时长、次数、循环间隔和随机偏移。","Check the duration, round count, interval and random offset."));
+            if(Steps==null || Steps.Count>Limit) throw new InvalidDataException(Ui.T("每个脚本最多可保存 10000 步。","A script can contain up to 10,000 steps."));
+            if(playable && Steps.Count==0) throw new InvalidDataException(Ui.T("请先录制，或点击「添加按键」。","Record or add a step before playing."));
             var pressed=new HashSet<string>();
             int i=0;
             foreach(Step s in Steps)
             {
-                string pre="第 "+(++i)+" 步";
+                string pre=Ui.F("第 {0} 步","Step {0}",++i);
                 if(s==null || s.DelayMs<0 || s.DelayMs>86400000 || s.Key==null || !Keys.Map.ContainsKey(s.Key) ||
                    (s.Action!="Down" && s.Action!="Up" && s.Action!="Tap" && s.Action!="Wait"))
-                    throw new InvalidDataException(pre+"的间隔或按键动作无效。");
+                    throw new InvalidDataException(pre+Ui.T("的间隔或按键动作无效。"," has an invalid delay, key or action."));
                 if(!playable || s.Action=="Wait")continue;
                 if(s.Action=="Up") {
-                    if(!pressed.Remove(s.Key))throw new InvalidDataException(pre+"的 "+s.Key+" 没有对应的按下。");
+                    if(!pressed.Remove(s.Key))throw new InvalidDataException(Ui.F("{0} 的 {1} 没有对应的按下。","{0} releases {1} before it is pressed.",pre,Ui.KeyName(s.Key)));
                 } else {
-                    if(pressed.Contains(s.Key))throw new InvalidDataException(pre+"重复按下了 "+s.Key+"。");
+                    if(pressed.Contains(s.Key))throw new InvalidDataException(Ui.F("{0} 重复按下了 {1}。","{0} presses {1} twice.",pre,Ui.KeyName(s.Key)));
                     if(s.Action=="Down")pressed.Add(s.Key);
                 }
             }
-            if(playable && pressed.Count>0)throw new InvalidDataException("请给 "+String.Join("、",pressed)+" 补上「松开」动作。");
+            if(playable && pressed.Count>0)throw new InvalidDataException(Ui.F("请给 {0} 补上「松开」动作。","Add a Release step for {0}.",String.Join(Ui.T("、",", "),System.Linq.Enumerable.Select(pressed,Ui.KeyName))));
         }
     }
 
@@ -78,11 +78,11 @@ namespace KeyTempo
         }
         public static Macro Load(string file)
         {
-            if(new FileInfo(file).Length>4*1024*1024)throw new InvalidDataException("脚本文件超过 4 MB。");
+            if(new FileInfo(file).Length>4*1024*1024)throw new InvalidDataException(Ui.T("脚本文件超过 4 MB。","The script is larger than 4 MB."));
             var data=Encoding.UTF8.GetBytes(File.ReadAllText(file,Encoding.UTF8));
             using(var buf=new MemoryStream(data)){
                 var m=(Macro)new DataContractJsonSerializer(typeof(Macro)).ReadObject(buf);
-                if(m==null)throw new InvalidDataException("没有读取到脚本。");
+                if(m==null)throw new InvalidDataException(Ui.T("没有读取到脚本。","The file contains no script."));
                 m.Check(false); return m;
             }
         }
@@ -137,7 +137,7 @@ namespace KeyTempo
         public void Input(long at,int key,bool down)
         {
             if(!Keys.Names.ContainsKey(key) || down==held.Contains(key))return;
-            if(down && Steps.Count+held.Count+2>Macro.Limit)throw new InvalidOperationException("已达到 10000 步，录制结束。");
+            if(down && Steps.Count+held.Count+2>Macro.Limit)throw new InvalidOperationException(Ui.T("已达到 10000 步，录制结束。","Recording stopped at the 10,000-step limit."));
             if(down)held.Add(key);else held.Remove(key);
             Steps.Add(new Step(previous<0?0:(int)Math.Min(86400000L,Math.Max(0,at-previous)),down?"Down":"Up",Keys.Names[key]));
             previous=at;

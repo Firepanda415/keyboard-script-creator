@@ -29,6 +29,20 @@ namespace KeyTempo
         string app;
         int countdown;
 
+        string[] unavailable=new string[0];
+        TextBlock practiceHelp,practiceKeys;
+        void LocalizeSession()
+        {
+            if(unavailable.Length>0){
+                Label("Foot").Text=String.Join(", ",unavailable)+Ui.T(" 热键已被占用，可用界面按钮。运行期间按住 F10 也能急停。"," unavailable. Use the buttons or hold F10 to stop.");
+                Label("Foot").Foreground=Brushes.Firebrick;
+            }
+            if(practice==null)return;
+            practice.Title=Ui.T("KeyTempo  ·  练习窗口","KeyTempo  ·  Practice");
+            practiceHelp.Text=Ui.T("按 F8 开始录制，试试按键和鼠标左右键，再按 F8 结束。\n指针放在深色区域，按 F9 回放，按 F10 停止。",
+                "Press F8 to record keys and clicks. Press F8 again to finish.\nKeep the pointer in the dark area. F9 plays and F10 stops.");
+            practiceKeys.Text=Ui.T("等待按键…","Waiting for input…");
+        }
         void InitSessions()
         {
             timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
@@ -45,7 +59,7 @@ namespace KeyTempo
                     if(Native.RegisterHotKey(windowId,code,0x4000,(uint)code))registered.Add(code);
                     else errors.Add("F"+(code-111));
                 }
-                if(errors.Count>0){Label("Foot").Text=String.Join("、",errors)+" 热键已被占用，可用界面按钮。运行期间按住 F10 也能急停。";Label("Foot").Foreground=Brushes.Firebrick;}
+                unavailable=errors.ToArray();LocalizeSession();
             };
             Click("Record",()=>Begin(true,false,false));Click("Play",()=>Begin(false,false,false));Click("Trial",()=>Begin(false,true,false));
             B("Stop").Click+=(s,e)=>Stop();
@@ -75,7 +89,7 @@ namespace KeyTempo
         }
         void EnableUI(bool enabled)
         {
-            foreach(var id in new[]{"Save","SaveAs","New","Open","Record","Play","Add","LeftClick","RightClick","AddWait","Practice"})B(id).IsEnabled=enabled;
+            foreach(var id in new[]{"SwitchLanguage","Save","SaveAs","New","Open","Record","Play","Add","LeftClick","RightClick","AddWait","Practice"})B(id).IsEnabled=enabled;
             grid.IsEnabled=library.IsEnabled=Get<Grid>("Config").IsEnabled=TBox("ScriptName").IsEnabled=enabled;
             B("Stop").IsEnabled=!enabled;
             RowState();
@@ -89,8 +103,8 @@ namespace KeyTempo
             var card=new Border{CornerRadius=new CornerRadius(9),Padding=new Thickness(14,6,14,6),Child=overlay,Background=new SolidColorBrush(Color.FromArgb(239,15,38,57))};
             var box=SystemParameters.WorkArea;
             hud=new Window{WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,ResizeMode=ResizeMode.NoResize,
-                ShowActivated=false,ShowInTaskbar=false,Focusable=false,Topmost=true,IsHitTestVisible=false,Width=360,Height=44,
-                Left=Math.Max(box.Left,box.Right-376),Top=box.Top+18,Content=card};
+                ShowActivated=false,ShowInTaskbar=false,Focusable=false,Topmost=true,IsHitTestVisible=false,Width=452,Height=44,
+                Left=Math.Max(box.Left,box.Right-468),Top=box.Top+18,Content=card};
             hud.SourceInitialized+=(s,e)=>{
                 var hwnd=new WindowInteropHelper(hud).Handle;
                 Native.SetWindowLong(hwnd,-20,Native.GetWindowLong(hwnd,-20)|0x08000000|0x20|0x80);
@@ -116,46 +130,50 @@ namespace KeyTempo
         void Stop()
         {
             if(!busy)return;
-            cancel.Set();if(initializing)Finish("已取消",null);
+            cancel.Set();if(initializing)Finish(null,true);
+        }
+        internal static string TargetName(string processName,bool inPractice)
+        {
+            return inPractice?"KeyTempo":processName;
         }
         void Run()
         {
             try{
                 IntPtr fg=Native.GetForegroundWindow();
                 if(fg==IntPtr.Zero || fg==windowId || (expected!=IntPtr.Zero&&expected!=fg))
-                    throw new InvalidOperationException("请切换到目标窗口后直接按 F8 或 F9。也可使用右下角的练习窗口。");
-                app=Native.ProcessOf(fg);
-                if(String.IsNullOrEmpty(app) || Native.IsHeldModifier())throw new InvalidOperationException("请松开 Ctrl、Shift、Alt 和系统键，再开始。");
+                    throw new InvalidOperationException(Ui.T("请切换到目标窗口后直接按 F8 或 F9。也可使用右下角的练习窗口。","Press F8 or F9 in the target window, or open Practice first."));
+                app=TargetName(Native.ProcessOf(fg),practice!=null && new WindowInteropHelper(practice).Handle==fg);
+                if(String.IsNullOrEmpty(app) || Native.IsHeldModifier())throw new InvalidOperationException(Ui.T("请松开 Ctrl、Shift、Alt 和系统键，再开始。","Release Ctrl, Shift, Alt and the Windows key before starting."));
                 if(!recording && target.Length>0 && !String.Equals(app,target,StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("当前是 "+app+"，脚本绑定的是 "+target+"。请切换窗口，或先解除绑定。");
+                    throw new InvalidOperationException(Ui.F("当前是 {0}，脚本绑定的是 {1}。请切换窗口，或先解除绑定。","Active app is {0}. Switch to {1} or unbind the script first.",app,target));
                 if(!recording && playback.Steps.Where(s=>s.Action!="Wait").Select(s=>Keys.Map[s.Key]).Distinct().Any(Native.Down))
-                    throw new InvalidOperationException("请先松开脚本用到的按键，再开始运行。");
+                    throw new InvalidOperationException(Ui.T("请先松开脚本用到的按键，再开始运行。","Release the keys and mouse buttons used by the script before starting."));
                 bool mouse=Box("Mouse").IsChecked==true;
                 var runtime=new WindowRuntime(fg,cancel);runtime.CheckTarget();
                 bool[] initial=recording?runtime.InitialKeys(mouse):null;
                 initializing=false;clock.Restart();Pulse();
                 worker=new Thread(new ThreadStart(delegate{
-                    string msg="已完成";
+                    string error=null;
+                    bool stopped=false;
                     Recorder capture=recording?new Recorder():null;
                     bool clockEnabled=Native.timeBeginPeriod(1)==0;
                     try{
                         if(recording){
                             runtime.Record(capture,mouse,initial,c=>stepNo=c);
-                            msg="录制结束";
                         }else{
                             int seed=Guid.NewGuid().GetHashCode();
                             new Player(runtime,(r,s)=>{roundNo=r;stepNo=s;},seed).Play(playback);
                         }
-                    }catch(OperationCanceledException){msg=recording?"录制结束":"已停止";}
-                    catch(Exception ex){msg=ex.Message;}
+                    }catch(OperationCanceledException){stopped=true;}
+                    catch(Exception ex){error=ex.Message;}
                     finally{
                         if(clockEnabled)Native.timeEndPeriod(1);
                         Dispatcher d=win.Dispatcher;
-                        d.BeginInvoke(new Action(()=>Finish(msg,capture)));
+                        d.BeginInvoke(new Action(()=>Finish(capture,stopped,error)));
                     }
                 }));
                 worker.IsBackground=true;worker.Name="KeyTempo";worker.Start();
-            }catch(Exception ex){Finish(ex.Message,null);}
+            }catch(Exception ex){Finish(null,false,ex.Message);}
         }
         void Pulse()
         {
@@ -164,29 +182,29 @@ namespace KeyTempo
             double pct=0;
             if(initializing){
                 int rem=(int)Math.Ceiling(Math.Max(0,countdown/1000.0-seconds));
-                heading=recording?"准备录制":"准备回放";shortStatus=heading+"   "+rem+" 秒   ·   请切换窗口";
-                desc="请切换到目标窗口。按 F10 可取消。";
+                heading=recording?Ui.T("准备录制","Record in"):Ui.T("准备回放","Play in");shortStatus=heading+"   "+rem+Ui.T(" 秒   ·   请切换窗口"," s   ·   Switch windows");
+                desc=Ui.T("请切换到目标窗口。按 F10 可取消。","Switch to the target window. Press F10 to cancel.");
                 pct=countdown==0?0:clock.ElapsedMilliseconds/(double)countdown;
             }else if(recording){
-                heading="●  正在录制";shortStatus="●  录制中   "+Time((long)seconds)+"   ·   "+stepNo+" 步";
-                desc=app+"    ·    "+stepNo+" 步    ·    "+Time((long)seconds)+"    ·    F8 结束并查看";
+                heading=Ui.T("●  正在录制","●  Recording");shortStatus=Ui.T("●  录制中   ","●  Recording   ")+Time((long)seconds)+"   ·   "+Ui.Steps(stepNo);
+                desc=app+"    ·    "+Ui.Steps(stepNo)+"    ·    "+Time((long)seconds)+Ui.T("    ·    F8 结束并查看","    ·    F8 to finish");
                 pct=stepNo/(double)Macro.Limit;
             }else{
                 bool timed=playback.Mode=="Timed";
                 long clockValue=timed?(long)Math.Ceiling(Math.Max(0,playback.DurationSec-seconds)):(long)seconds;
-                string display=(timed?"剩余 ":"已用 ")+Time(clockValue);
-                string round="第 "+Math.Max(1,roundNo)+(playback.Mode=="Count"?" / "+playback.Rounds:"")+" 轮";
-                heading=stepNo==-1?"等待下一轮":"▶  正在回放";
+                string display=(timed?Ui.T("剩余 ","Left "):Ui.T("已用 ","Elapsed "))+Time(clockValue);
+                string round=Ui.F("第 {0} 轮","Round {0}",Math.Max(1,roundNo)+(playback.Mode=="Count"?" / "+playback.Rounds:""));
+                heading=stepNo==-1?Ui.T("等待下一轮","Between rounds"):Ui.T("▶  正在回放","▶  Playing");
                 shortStatus=round+"    ·    "+display;
-                desc=app+"    ·    "+shortStatus+(stepNo==-1?"    ·    等待中":"    ·    第 "+Math.Max(1,stepNo)+" 步");
+                desc=app+"    ·    "+shortStatus+(stepNo==-1?Ui.T("    ·    等待中","    ·    Waiting"):Ui.F("    ·    第 {0} 步","    ·    Step {0}",Math.Max(1,stepNo)));
                 if(timed)pct=seconds/playback.DurationSec;
                 else pct=(Math.Max(1,roundNo)-1+(stepNo<0?1.0:stepNo/(double)playback.Steps.Count))/(playback.Mode=="Once"?1:playback.Rounds);
             }
-            overlay.Text=shortStatus+"    ·    "+(recording&&!initializing?"F8 结束":"F10 停止");
+            overlay.Text=shortStatus+"    ·    "+(recording&&!initializing?Ui.T("F8 结束","F8 Finish"):Ui.T("F10 停止","F10 Stop"));
             overlay.Foreground=recording?Brushes.LightSalmon:Brushes.Aquamarine;
             Get<ProgressBar>("Progress").Value=Math.Max(0,Math.Min(1,pct));Status(heading,desc);
         }
-        void Finish(string reason,Recorder capture)
+        void Finish(Recorder capture,bool stopped,string error=null)
         {
             timer.Stop();clock.Stop();hud.Hide();bool before=initializing;
             busy=false;initializing=false;
@@ -194,17 +212,17 @@ namespace KeyTempo
             string shown,detail;
             if(capture!=null && capture.Steps.Count>0){
                 Remember();steps=capture.Steps;BindTarget(app);Draw(0);
-                shown="已录制 "+steps.Count+" 步";
-                detail=(reason=="录制结束"?"":reason+" ")+app+"   ·   当前录制尚未保存，Ctrl+S 保存，撤销可恢复上一次序列。";
+                shown=Ui.T("已录制 ","Recorded ")+Ui.Steps(steps.Count);
+                detail=(error==null?"":error+" ")+app+Ui.T("   ·   当前录制尚未保存，Ctrl+S 保存，撤销可恢复上一次序列。","   ·   Ctrl+S saves the recording. Undo restores the previous sequence.");
             }else if(recording && capture!=null){
-                shown="未录到按键";detail=reason+" 原序列保留。";
-            }else if(reason=="已完成"||reason=="已停止"){
-                shown=reason;detail=app+"    ·    已开始 "+roundNo+" 轮    ·    用时 "+Time((long)Math.Round(clock.Elapsed.TotalSeconds))+"    ·    已释放按键";
+                shown=Ui.T("未录到按键","No input recorded");detail=(error??Ui.T("录制结束","Recording ended"))+Ui.T(" 原序列保留。"," The previous sequence is unchanged.");
+            }else if(error==null && !before){
+                shown=stopped?Ui.T("已停止","Stopped"):Ui.T("已完成","Completed");detail=app+Ui.F("    ·    已开始 {0} 轮    ·    用时 {1}    ·    已释放按键","    ·    Rounds started {0}    ·    Elapsed {1}    ·    Keys released",roundNo,Time((long)Math.Round(clock.Elapsed.TotalSeconds)));
             }else{
-                shown=before?"已取消":"已停止";detail=reason;
+                shown=before?Ui.T("已取消","Cancelled"):Ui.T("已停止","Stopped");detail=error??shown;
             }
             Status(shown,detail);
-            if(reason!="已完成" && reason!="已停止" && reason!="录制结束" && reason!="已取消"){
+            if(error!=null){
                 if(!win.IsActive){
                     overlay.Text=detail;overlay.Foreground=Brushes.LightSalmon;hud.Show();
                     var flash=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
@@ -215,12 +233,13 @@ namespace KeyTempo
         void Practice()
         {
             if(practice!=null){practice.Activate();return;}
-            var desc=new TextBlock{Text="按 F8 开始录制，试试按键和鼠标左右键，再按 F8 结束。\n指针放在深色区域，按 F9 回放，按 F10 停止。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,14),FontSize=14,LineHeight=22};
-            var output=new TextBlock{Text="等待按键…",Foreground=Brushes.Aquamarine,TextWrapping=TextWrapping.Wrap,FontSize=17};
+            var desc=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,14),FontSize=14,LineHeight=22};
+            var output=new TextBlock{Foreground=Brushes.Aquamarine,TextWrapping=TextWrapping.Wrap,FontSize=17};
             var area=new Border{Background=new SolidColorBrush(Color.FromRgb(18,42,64)),Padding=new Thickness(16),CornerRadius=new CornerRadius(9),Child=output};
             var wrap=new DockPanel{Margin=new Thickness(22)};DockPanel.SetDock(desc,Dock.Top);
             wrap.Children.Add(desc);wrap.Children.Add(area);
-            practice=new Window{Title="KeyTempo  ·  练习窗口",Width=495,Height=325,MinWidth=400,MinHeight=240,WindowStartupLocation=WindowStartupLocation.CenterScreen,Content=wrap,Background=Brushes.White,FontFamily=win.FontFamily};
+            practice=new Window{Width=505,Height=325,MinWidth=400,MinHeight=240,WindowStartupLocation=WindowStartupLocation.CenterScreen,Content=wrap,Background=Brushes.White,FontFamily=win.FontFamily};
+            practiceHelp=desc;practiceKeys=output;LocalizeSession();
             InputMethod.SetIsInputMethodEnabled(practice,false);
             int events=0;
             Action<string> show=key=>{
@@ -232,8 +251,8 @@ namespace KeyTempo
                 if(!e.IsRepeat&&!Keys.Reserved(KeyInterop.VirtualKeyFromKey(k)))show(k.ToString());
                 if(k!=Key.F4)e.Handled=true;
             };
-            area.MouseDown+=(s,e)=>show(e.ChangedButton==MouseButton.Left?"左键":e.ChangedButton==MouseButton.Right?"右键":e.ChangedButton.ToString());
-            practice.Closed+=(s,e)=>practice=null;
+            area.MouseDown+=(s,e)=>show(e.ChangedButton==MouseButton.Left?Ui.T("左键","Left click"):e.ChangedButton==MouseButton.Right?Ui.T("右键","Right click"):e.ChangedButton.ToString());
+            practice.Closed+=(s,e)=>{practice=null;practiceKeys=practiceHelp=null;};
             practice.Deactivated+=(s,e)=>{events=0;output.Text="";};practice.Show();practice.Focus();
         }
     }

@@ -82,7 +82,7 @@ namespace KeyTempo
                 x.data.keyboard.flags=flags;
             }
             if(SendInput(1,new[]{x},Marshal.SizeOf(typeof(INPUT)))!=1)
-                throw new InvalidOperationException("系统拒绝发送按键。请检查目标程序是否允许模拟输入，以及两个程序权限是否相同。");
+                throw new InvalidOperationException(Ui.T("系统拒绝发送按键。请检查目标程序是否允许模拟输入，以及两个程序权限是否相同。","Windows blocked input. Check whether the app accepts simulated input and both programs have the same permissions."));
         }
     }
 
@@ -105,8 +105,8 @@ namespace KeyTempo
             if(stop.WaitOne(0)||Native.Down(121))throw new OperationCanceledException();
             int current;
             if(Native.GetForegroundWindow()!=target||Native.GetWindowThreadProcessId(target,out current)!=threadID||current!=pid)
-                throw new InvalidOperationException("目标窗口已切换，已停止。");
-            if(Native.Down(91)||Native.Down(92)||Native.PasswordField(threadID))throw new InvalidOperationException("检测到系统键或密码框，已停止。");
+                throw new InvalidOperationException(Ui.T("目标窗口已切换，已停止。","Stopped because the active window changed."));
+            if(Native.Down(91)||Native.Down(92)||Native.PasswordField(threadID))throw new InvalidOperationException(Ui.T("检测到系统键或密码框，已停止。","Stopped on a Windows key or password field."));
         }
         public void WaitUntil(long due)
         {
@@ -120,7 +120,7 @@ namespace KeyTempo
         public void Send(int vk,bool down){
             if(down){
                 CheckTarget();
-                if(Keys.Mouse(vk)&&!Native.OverTarget(target))throw new InvalidOperationException("鼠标指针在目标窗口外，已停止点击。");
+                if(Keys.Mouse(vk)&&!Native.OverTarget(target))throw new InvalidOperationException(Ui.T("鼠标指针在目标窗口外，已停止点击。","Stopped before clicking outside the target window."));
             }
             Native.Inject(vk,down,layout);
         }
@@ -147,7 +147,7 @@ namespace KeyTempo
                         old[key]=next;
                         CheckTarget();
                         if(next && Keys.Mouse(key) && !Native.OverTarget(target))
-                            throw new InvalidOperationException("鼠标指针在目标窗口外，已停止录制。");
+                            throw new InvalidOperationException(Ui.T("鼠标指针在目标窗口外，已停止录制。","Stopped recording a click outside the target window."));
                         capture.Input(at,key,next);
                     }
                     if(count!=capture.Steps.Count)report(capture.Steps.Count);

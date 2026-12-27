@@ -1,6 +1,6 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="KeyTempo  ·  定时按键" Width="1040" Height="708" MinWidth="910" MinHeight="570"
+ Title="KeyTempo" Width="1040" Height="708" MinWidth="910" MinHeight="570"
  WindowStartupLocation="CenterScreen" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
  UseLayoutRounding="True" Background="#F4F6F9" Foreground="#172C3F" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
@@ -61,8 +61,8 @@
      </Border>
      <TextBlock Text="KeyTempo" FontSize="21" FontWeight="SemiBold" Foreground="White" Margin="10,0,0,2"/>
     </StackPanel>
-    <Button x:Name="New" Grid.Row="1" Background="#60DDC9" BorderBrush="#60DDC9" Height="38" FontWeight="SemiBold" Content="＋  新建脚本"/>
-    <DockPanel Grid.Row="2" Margin="4,21,1,9"><TextBlock Text="脚本库" Foreground="#AFBED0" FontSize="13"/><TextBlock x:Name="LibraryCount" Text="0" Foreground="#AFBED0" HorizontalAlignment="Right"/></DockPanel>
+    <Button x:Name="New" Grid.Row="1" Background="#60DDC9" BorderBrush="#60DDC9" Height="38" FontWeight="SemiBold" Content="{DynamicResource TextNew}"/>
+    <DockPanel Grid.Row="2" Margin="4,21,1,9"><TextBlock Text="{DynamicResource TextLibrary}" Foreground="#AFBED0" FontSize="13"/><TextBlock x:Name="LibraryCount" Text="0" Foreground="#AFBED0" HorizontalAlignment="Right"/></DockPanel>
     <Grid Grid.Row="3">
      <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
       <ListBox.ItemTemplate><DataTemplate>
@@ -78,15 +78,15 @@
         </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
       </Style></ListBox.ItemContainerStyle>
      </ListBox>
-     <TextBlock x:Name="EmptyLibrary" Text="保存后，脚本会列在这里" Foreground="#9CB0C2" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Top" Margin="4,8"/>
+     <TextBlock x:Name="EmptyLibrary" Text="{DynamicResource TextEmptyLibrary}" Foreground="#9CB0C2" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Top" Margin="4,8"/>
     </Grid>
     <StackPanel Grid.Row="4" Margin="0,12,0,0">
-     <Button x:Name="Open" Content="打开脚本…" Style="{StaticResource SideButton}"/>
-     <Button x:Name="Folder" Content="打开脚本目录" Style="{StaticResource SideButton}" Margin="0,8,0,0"/>
+     <Button x:Name="Open" Content="{DynamicResource TextOpen}" Style="{StaticResource SideButton}"/>
+     <Button x:Name="Folder" Content="{DynamicResource TextFolder}" Style="{StaticResource SideButton}" Margin="0,8,0,0"/>
      <Border Height="1" Background="#314C62" Margin="0,18,0,12"/>
-     <TextBlock Foreground="#D1DFEB" Text="F8   录制 / 结束录制" FontSize="12" Margin="4,0,0,6"/>
-     <TextBlock Foreground="#D1DFEB" Text="F9   开始回放" FontSize="12" Margin="4,0,0,6"/>
-     <TextBlock Foreground="#75E2CF" Text="F10  紧急停止" FontWeight="SemiBold" FontSize="12" Margin="4,0,0,0"/>
+     <TextBlock Foreground="#D1DFEB" Text="{DynamicResource TextF8}" FontSize="12" Margin="4,0,0,6"/>
+     <TextBlock Foreground="#D1DFEB" Text="{DynamicResource TextF9}" FontSize="12" Margin="4,0,0,6"/>
+     <TextBlock Foreground="#75E2CF" Text="{DynamicResource TextF10}" FontWeight="SemiBold" FontSize="12" Margin="4,0,0,0"/>
     </StackPanel>
    </Grid>
   </Border>
@@ -94,24 +94,25 @@
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <DockPanel Margin="0,0,0,13">
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-     <Button x:Name="SaveAs" Content="另存为…" Margin="10,0,8,0"/>
-     <Button x:Name="Save" Content="保存" Background="#203E54" Foreground="White" BorderBrush="#203E54" Padding="19,6"/>
+     <Button x:Name="SwitchLanguage" Content="{DynamicResource TextSwitch}" ToolTip="{DynamicResource TextSwitchTip}" Padding="13,5" Foreground="#087567"/>
+     <Button x:Name="SaveAs" Content="{DynamicResource TextSaveAs}" Margin="10,0,8,0"/>
+     <Button x:Name="Save" Content="{DynamicResource TextSave}" Background="#203E54" Foreground="White" BorderBrush="#203E54" Padding="19,6"/>
     </StackPanel>
-    <TextBlock DockPanel.Dock="Left" Text="●" Foreground="#ED9C3C" x:Name="Dirty" Margin="2,0,5,0" Visibility="Collapsed" ToolTip="未保存"/>
-    <TextBox x:Name="ScriptName" FontSize="21" FontWeight="SemiBold" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="Transparent" Padding="1,3" MaxLength="80" ToolTip="点击修改脚本名称"/>
+    <TextBlock DockPanel.Dock="Left" Text="●" Foreground="#ED9C3C" x:Name="Dirty" Margin="2,0,5,0" Visibility="Collapsed" ToolTip="{DynamicResource TextDirty}"/>
+    <TextBox x:Name="ScriptName" FontSize="21" FontWeight="SemiBold" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="Transparent" Padding="1,3" MaxLength="80" ToolTip="{DynamicResource TextName}"/>
    </DockPanel>
    <Border Grid.Row="1" Background="#E2F5F1" BorderBrush="#C7E8E1" BorderThickness="1" CornerRadius="12" Padding="16,11">
     <Grid>
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <DockPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-       <Button x:Name="Record" Content="●  录制  F8" Foreground="#BD3849" BorderBrush="#E2B9C1" Height="37" FontWeight="SemiBold"/>
-       <Button x:Name="Play" Content="▶  运行  F9" Background="#087D70" BorderBrush="#087D70" Foreground="White" Height="37" Margin="8,0" FontWeight="SemiBold"/>
-       <Button x:Name="Stop" Content="■  停止  F10" Height="37" IsEnabled="False"/>
+       <Button x:Name="Record" Content="{DynamicResource TextRec}" Foreground="#BD3849" BorderBrush="#E2B9C1" Height="37" FontWeight="SemiBold"/>
+       <Button x:Name="Play" Content="{DynamicResource TextPlay}" Background="#087D70" BorderBrush="#087D70" Foreground="White" Height="37" Margin="8,0" FontWeight="SemiBold"/>
+       <Button x:Name="Stop" Content="{DynamicResource TextStop}" Height="37" IsEnabled="False"/>
       </StackPanel>
-      <TextBlock x:Name="State" FontWeight="SemiBold" FontSize="16" Foreground="#0C605B" Text="就绪" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="State" FontWeight="SemiBold" FontSize="16" Foreground="#0C605B" TextTrimming="CharacterEllipsis"/>
      </DockPanel>
-     <TextBlock Grid.Row="1" x:Name="Status" Text="在目标窗口按 F8 录制。点击按钮后有 3 秒切换窗口。" Foreground="#375F60" Margin="0,6,0,0" FontSize="12" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Grid.Row="1" x:Name="Status" Foreground="#375F60" Margin="0,6,0,0" FontSize="12" TextTrimming="CharacterEllipsis"/>
      <ProgressBar Grid.Row="2" Name="Progress" Height="4" Margin="0,9,0,1" Foreground="#0A9484" BorderThickness="0" Background="#BDE4DB" Maximum="1" Visibility="Collapsed"/>
     </Grid>
    </Border>
@@ -120,36 +121,36 @@
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <DockPanel Margin="0,0,0,9">
       <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-       <Button x:Name="Minute" Padding="8,3" MinHeight="25" FontSize="12" Foreground="#087567" BorderBrush="#D5E7E6" Content="每分钟一次 · 4 小时"/>
-       <Button x:Name="Trial" Padding="8,3" MinHeight="25" FontSize="12" Margin="7,0,0,0" Content="单次试跑" ToolTip="临时只回放一次，不修改循环设置"/>
+       <Button x:Name="Minute" Padding="8,3" MinHeight="25" FontSize="12" Foreground="#087567" BorderBrush="#D5E7E6" Content="{DynamicResource TextPreset}"/>
+       <Button x:Name="Trial" Padding="8,3" MinHeight="25" FontSize="12" Margin="7,0,0,0" Content="{DynamicResource TextTrial}" ToolTip="{DynamicResource TextTrialTip}"/>
       </StackPanel>
-      <TextBlock Text="运行设置" FontWeight="SemiBold" FontSize="15"/>
+      <TextBlock Text="{DynamicResource TextOptions}" FontWeight="SemiBold" FontSize="15"/>
      </DockPanel>
      <Grid Grid.Row="1">
       <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.22*"/><ColumnDefinition Width="1.17*"/><ColumnDefinition Width="1.32*"/></Grid.ColumnDefinitions>
-      <StackPanel Margin="0,0,12,0"><TextBlock Style="{StaticResource Label}" Text="回放模式"/>
-       <ComboBox Name="Mode"><ComboBoxItem Content="按时长"/><ComboBoxItem Content="按次数"/><ComboBoxItem Content="仅一次"/></ComboBox>
+      <StackPanel Margin="0,0,12,0"><TextBlock Style="{StaticResource Label}" Text="{DynamicResource TextMode}"/>
+       <ComboBox Name="Mode"><ComboBoxItem Content="{DynamicResource TextDuration}"/><ComboBoxItem Content="{DynamicResource TextCount}"/><ComboBoxItem Content="{DynamicResource TextOnce}"/></ComboBox>
       </StackPanel>
       <StackPanel Grid.Column="1" Margin="0,0,12,0">
-       <TextBlock x:Name="LengthLabel" Style="{StaticResource Label}" Text="总时长（时:分:秒）"/>
-       <TextBox Name="Duration" FontFamily="Consolas" FontSize="16" Text="04:00:00" MaxLength="9" ToolTip="例如 01:30:00 代表 1 小时 30 分钟"/>
+       <TextBlock x:Name="LengthLabel" Style="{StaticResource Label}"/>
+       <TextBox Name="Duration" FontFamily="Consolas" FontSize="16" Text="04:00:00" MaxLength="9" ToolTip="{DynamicResource TextTimeTip}"/>
        <TextBox Name="Rounds" Text="1" Visibility="Collapsed"/>
       </StackPanel>
       <StackPanel Grid.Column="2" Margin="0,0,12,0">
-       <TextBlock Style="{StaticResource Label}" Text="每轮起点间隔（秒）"/>
-       <TextBox Name="Period" Text="60" ToolTip="相邻两轮的开始时间间隔。0 表示连续运行，支持小数。"/>
+       <TextBlock Style="{StaticResource Label}" Text="{DynamicResource TextPeriod}"/>
+       <TextBox Name="Period" Text="60" ToolTip="{DynamicResource TextPeriodTip}"/>
       </StackPanel>
       <StackPanel Grid.Column="3">
-       <TextBlock Style="{StaticResource Label}" Text="随机偏移（毫秒）" ToolTip="独立调整步骤延迟和循环起点。不会变更脚本原值。"/>
-       <DockPanel><CheckBox x:Name="Vary" IsChecked="True" Content="启用  ±" Margin="0,0,8,0"/><TextBox Name="Jitter" Text="20" MinWidth="40" ToolTip="例如 20 表示在原等待时间附近浮动，最少保留 1 毫秒"/></DockPanel>
+       <TextBlock Style="{StaticResource Label}" Text="{DynamicResource TextJitter}" ToolTip="{DynamicResource TextJitterTip}"/>
+       <DockPanel><CheckBox x:Name="Vary" IsChecked="True" Content="{DynamicResource TextVary}" Margin="0,0,8,0"/><TextBox Name="Jitter" Text="20" MinWidth="40" ToolTip="{DynamicResource TextVaryTip}"/></DockPanel>
       </StackPanel>
      </Grid>
      <DockPanel Grid.Row="2" Margin="0,11,0,0">
-      <CheckBox DockPanel.Dock="Right" Name="Mouse" Content="录制鼠标按键" Foreground="#3D566A" FontSize="13" ToolTip="支持左、右、中、两个侧键。点击发生在回放时的指针位置。"/>
-      <TextBlock DockPanel.Dock="Left" Text="目标程序" Foreground="#476075" FontSize="13" Margin="0,0,10,0"/>
-      <TextBlock DockPanel.Dock="Left" x:Name="Target" MaxWidth="193" Text="录制时确定" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
-      <Button x:Name="Unpin" DockPanel.Dock="Left" FontSize="12" Padding="8,1" MinHeight="23" Margin="10,0,0,0" Content="解除绑定" Visibility="Collapsed"/>
-      <TextBlock Text="切换窗口即停止" FontSize="12" Foreground="{StaticResource Muted}" Margin="11,0,0,0"/>
+      <CheckBox DockPanel.Dock="Right" Name="Mouse" Content="{DynamicResource TextMouse}" Foreground="#3D566A" FontSize="13" ToolTip="{DynamicResource TextMouseTip}"/>
+      <TextBlock DockPanel.Dock="Left" Text="{DynamicResource TextTarget}" Foreground="#476075" FontSize="13" Margin="0,0,10,0"/>
+      <TextBlock DockPanel.Dock="Left" x:Name="Target" MaxWidth="193" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+      <Button x:Name="Unpin" DockPanel.Dock="Left" FontSize="12" Padding="8,1" MinHeight="23" Margin="10,0,0,0" Content="{DynamicResource TextUnpin}" Visibility="Collapsed"/>
+      <TextBlock Text="{DynamicResource TextFocus}" FontSize="12" Foreground="{StaticResource Muted}" Margin="11,0,0,0"/>
      </DockPanel>
     </Grid>
    </Border>
@@ -158,13 +159,13 @@
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <DockPanel Margin="15,0,15,10">
       <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-       <Button Name="Add" Content="＋ 添加按键" FontSize="13" Padding="10,4"/>
-       <Button Name="LeftClick" Content="＋ 左键" Margin="7,0,0,0" FontSize="13" Padding="9,4" ToolTip="添加一次鼠标左键点击，回放时点击当前指针位置"/>
-       <Button Name="RightClick" Content="＋ 右键" Margin="7,0,0,0" FontSize="13" Padding="9,4" ToolTip="添加一次鼠标右键点击，回放时点击当前指针位置"/>
-       <Button Name="AddWait" Content="插入等待" Margin="7,0,0,0" FontSize="13" Padding="10,4"/>
+       <Button Name="Add" Content="{DynamicResource TextAdd}" FontSize="13" Padding="10,4"/>
+       <Button Name="LeftClick" Content="{DynamicResource TextLeft}" Margin="7,0,0,0" FontSize="13" Padding="9,4" ToolTip="{DynamicResource TextLeftTip}"/>
+       <Button Name="RightClick" Content="{DynamicResource TextRight}" Margin="7,0,0,0" FontSize="13" Padding="9,4" ToolTip="{DynamicResource TextRightTip}"/>
+       <Button Name="AddWait" Content="{DynamicResource TextWait}" Margin="7,0,0,0" FontSize="13" Padding="10,4"/>
       </StackPanel>
-      <TextBlock DockPanel.Dock="Left" FontSize="15" FontWeight="SemiBold" Text="动作序列"/>
-      <TextBlock Name="Summary" Margin="12,0,0,0" Foreground="{StaticResource Muted}" FontSize="12"/>
+      <TextBlock DockPanel.Dock="Left" FontSize="15" FontWeight="SemiBold" Text="{DynamicResource TextSteps}"/>
+      <TextBlock Name="Summary" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" Foreground="{StaticResource Muted}" FontSize="12"/>
      </DockPanel>
      <DataGrid Grid.Row="1" Name="Steps" AutoGenerateColumns="False" CanUserResizeRows="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E7EDF3" HeadersVisibility="Column" BorderThickness="0" Background="White" SelectionMode="Single" RowHeight="37" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled">
       <DataGrid.Resources>
@@ -173,33 +174,33 @@
       </DataGrid.Resources>
       <DataGrid.RowStyle><Style TargetType="DataGridRow"><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#DCF4EE"/></Trigger></Style.Triggers></Style></DataGrid.RowStyle>
       <DataGrid.Columns>
-       <DataGridTextColumn Header="序号" Binding="{Binding No}" Width="70"/>
-       <DataGridTextColumn Header="执行前等待（毫秒）" Binding="{Binding Delay}" Width="1.36*"/>
-       <DataGridTextColumn Header="按键" Binding="{Binding Button}" Width="1.15*"/>
-       <DataGridTextColumn Header="动作" Binding="{Binding Act}" Width="*"/>
-       <DataGridTextColumn Header="累计时间" Binding="{Binding At}" Width="1.15*"/>
+       <DataGridTextColumn Binding="{Binding No}" Width="70"/>
+       <DataGridTextColumn Binding="{Binding Delay}" Width="1.36*"/>
+       <DataGridTextColumn Binding="{Binding Button}" Width="1.15*"/>
+       <DataGridTextColumn Binding="{Binding Act}" Width="*"/>
+       <DataGridTextColumn Binding="{Binding At}" Width="1.15*"/>
       </DataGrid.Columns>
      </DataGrid>
      <StackPanel Grid.Row="1" Name="EmptySteps" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-      <TextBlock HorizontalAlignment="Center" Foreground="#334F65" FontSize="16" FontWeight="SemiBold" Text="还没有动作"/>
-      <TextBlock HorizontalAlignment="Center" Foreground="#6D8091" Margin="0,8,0,0" Text="在目标窗口按 F8 开始，再按 F8 结束。也可以手动添加按键和鼠标点击。" TextWrapping="Wrap" FontSize="13"/>
+      <TextBlock HorizontalAlignment="Center" Foreground="#334F65" FontSize="16" FontWeight="SemiBold" Text="{DynamicResource TextEmpty}"/>
+      <TextBlock HorizontalAlignment="Center" Foreground="#6D8091" Margin="0,8,0,0" Text="{DynamicResource TextStart}" TextWrapping="Wrap" FontSize="13"/>
      </StackPanel>
      <DockPanel Grid.Row="2" Margin="13,8,13,0" LastChildFill="False">
-      <Button x:Name="Undo" Content="撤销" DockPanel.Dock="Right" Padding="10,4" FontSize="12" ToolTip="撤销上次编辑或重录"/>
-      <Button x:Name="Clear" Content="清空" DockPanel.Dock="Right" Padding="10,4" FontSize="12" Margin="0,0,7,0"/>
+      <Button x:Name="Undo" Content="{DynamicResource TextUndo}" DockPanel.Dock="Right" Padding="10,4" FontSize="12" ToolTip="{DynamicResource TextUndoTip}"/>
+      <Button x:Name="Clear" Content="{DynamicResource TextClear}" DockPanel.Dock="Right" Padding="10,4" FontSize="12" Margin="0,0,7,0"/>
       <StackPanel Orientation="Horizontal" x:Name="RowButtons">
-       <Button x:Name="Edit" Content="编辑" Padding="12,4" FontSize="13"/>
-       <Button x:Name="Duplicate" Content="复制" Padding="11,4" FontSize="13" Margin="6,0"/>
-       <Button x:Name="Up" Content="↑" Padding="12,2" ToolTip="上移"/>
-       <Button x:Name="Down" Content="↓" Padding="12,2" Margin="6,0" ToolTip="下移"/>
-       <Button x:Name="Delete" Content="删除" Padding="10,4" Foreground="#A33543" FontSize="13"/>
+       <Button x:Name="Edit" Content="{DynamicResource TextEdit}" Padding="12,4" FontSize="13"/>
+       <Button x:Name="Duplicate" Content="{DynamicResource TextCopy}" Padding="11,4" FontSize="13" Margin="6,0"/>
+       <Button x:Name="Up" Content="↑" Padding="12,2" ToolTip="{DynamicResource TextUp}"/>
+       <Button x:Name="Down" Content="↓" Padding="12,2" Margin="6,0" ToolTip="{DynamicResource TextDown}"/>
+       <Button x:Name="Delete" Content="{DynamicResource TextDelete}" Padding="10,4" Foreground="#A33543" FontSize="13"/>
       </StackPanel>
      </DockPanel>
     </Grid>
    </Border>
    <DockPanel Grid.Row="4" Margin="2,10,2,0">
-    <Button x:Name="Practice" DockPanel.Dock="Right" Content="练习窗口" Padding="9,1" MinHeight="24" FontSize="12"/>
-    <TextBlock Name="Foot" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Text="双击动作可编辑。录制只在手动开始后生效，请避开密码和聊天输入框。"/>
+    <Button x:Name="Practice" DockPanel.Dock="Right" Content="{DynamicResource TextPractice}" Padding="9,1" MinHeight="24" FontSize="12"/>
+    <TextBlock Name="Foot" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Text="{DynamicResource TextFoot}"/>
    </DockPanel>
   </Grid>
  </Grid>
