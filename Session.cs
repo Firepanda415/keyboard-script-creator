@@ -23,7 +23,9 @@ namespace KeyTempo
         ManualResetEvent cancel;
         Stopwatch clock;
         Thread worker;
-        Macro playback;
+        Macro[] tasks;
+        volatile int taskNo;
+        long taskStart;
         Window hud,practice;
         TextBlock overlay;
         string app;
@@ -36,6 +38,8 @@ namespace KeyTempo
             if(unavailable.Length>0){
                 Label("Foot").Text=String.Join(", ",unavailable)+Ui.T(" 热键已被占用，可用界面按钮。运行期间按住 F10 也能急停。"," unavailable. Use the buttons or hold F10 to stop.");
                 Label("Foot").Foreground=Brushes.Firebrick;
+                Label("QueueFoot").Text=Label("Foot").Text;
+                Label("QueueFoot").Foreground=Brushes.Firebrick;
             }
             if(practice==null)return;
             practice.Title=Ui.T("KeyTempo  ·  练习窗口","KeyTempo  ·  Practice");
@@ -66,7 +70,7 @@ namespace KeyTempo
         }
         void FinishApp()
         {
-            timer.Stop();
+            CancelDrag();timer.Stop();
             foreach(int code in registered)Native.UnregisterHotKey(windowId,code);
             if(practice!=null)practice.Close();
             if(hud!=null)hud.Close();
@@ -92,6 +96,8 @@ namespace KeyTempo
             foreach(var id in new[]{"SwitchLanguage","Save","SaveAs","New","Open","Record","Play","Add","LeftClick","RightClick","AddWait","Practice"})B(id).IsEnabled=enabled;
             grid.IsEnabled=library.IsEnabled=Get<Grid>("Config").IsEnabled=TBox("ScriptName").IsEnabled=enabled;
             B("Stop").IsEnabled=!enabled;
+            B("LibraryTab").IsEnabled=B("QueueTab").IsEnabled=Get<Border>("QueueView").IsEnabled=enabled;
+            B("Play").IsEnabled=enabled && (!queueMode || scripts.Queue.Count>0);
             RowState();
             Get<ProgressBar>("Progress").Visibility=!enabled?Visibility.Visible:Visibility.Collapsed;
         }
@@ -112,11 +118,18 @@ namespace KeyTempo
         }
         void Begin(bool rec,bool once,bool fromHotkey)
         {
-            if(busy||modal||!win.IsVisible)return;
-            if(!rec){
-                playback=Build();if(once)playback.Mode="Once";playback.Check(true);
-            }else playback=null;
+            if(busy||modal||!win.IsVisible||drag!=null||(rec && queueMode))return;
             IntPtr fg=Native.GetForegroundWindow();
+            if(rec)tasks=null;
+            else if(queueMode){
+                tasks=TaskSequence.Load(scripts.Queue);
+                for(int i=0;i<tasks.Length;i++)scripts.Queue[i]=new LibraryRow(scripts.Queue[i].File,tasks[i]);
+                RefreshQueue(0);
+            }else{
+                Macro doc=Build();if(once)doc.Mode="Once";doc.Check(true);
+                tasks=new[]{doc};
+            }
+            taskNo=0;Interlocked.Exchange(ref taskStart,0);
             expected=fromHotkey&&fg!=windowId?fg:IntPtr.Zero;
             countdown=expected==IntPtr.Zero?3000:0;
             MakeHud();
@@ -144,9 +157,8 @@ namespace KeyTempo
                     throw new InvalidOperationException(Ui.T("请切换到目标窗口后直接按 F8 或 F9。也可使用右下角的练习窗口。","Press F8 or F9 in the target window, or open Practice first."));
                 app=TargetName(Native.ProcessOf(fg),practice!=null && new WindowInteropHelper(practice).Handle==fg);
                 if(String.IsNullOrEmpty(app) || Native.IsHeldModifier())throw new InvalidOperationException(Ui.T("请松开 Ctrl、Shift、Alt 和系统键，再开始。","Release Ctrl, Shift, Alt and the Windows key before starting."));
-                if(!recording && target.Length>0 && !String.Equals(app,target,StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(Ui.F("当前是 {0}，脚本绑定的是 {1}。请切换窗口，或先解除绑定。","Active app is {0}. Switch to {1} or unbind the script first.",app,target));
-                if(!recording && playback.Steps.Where(s=>s.Action!="Wait").Select(s=>Keys.Map[s.Key]).Distinct().Any(Native.Down))
+                if(!recording)TaskSequence.CheckTargets(tasks,app);
+                if(!recording && tasks.Distinct().SelectMany(m=>m.Steps).Where(s=>s.Action!="Wait").Select(s=>Keys.Map[s.Key]).Distinct().Any(Native.Down))
                     throw new InvalidOperationException(Ui.T("请先松开脚本用到的按键，再开始运行。","Release the keys and mouse buttons used by the script before starting."));
                 bool mouse=Box("Mouse").IsChecked==true;
                 var runtime=new WindowRuntime(fg,cancel);runtime.CheckTarget();
@@ -162,7 +174,13 @@ namespace KeyTempo
                             runtime.Record(capture,mouse,initial,c=>stepNo=c);
                         }else{
                             int seed=Guid.NewGuid().GetHashCode();
-                            new Player(runtime,(r,s)=>{roundNo=r;stepNo=s;},seed).Play(playback);
+                            TaskSequence.Run(runtime,tasks,i=>{
+                                if(i>0 && (Native.IsHeldModifier() || tasks[i].Steps.Where(s=>s.Action!="Wait").Select(s=>Keys.Map[s.Key]).Distinct().Any(Native.Down)))
+                                    throw new InvalidOperationException(Ui.T("下一项使用的按键正被按住，队列已停止。","Queue stopped because a key for the next task is held."));
+                                roundNo=0;stepNo=0;
+                                Interlocked.Exchange(ref taskStart,clock.ElapsedMilliseconds);
+                                taskNo=i;
+                            },(r,s)=>{roundNo=r;stepNo=s;},seed);
                         }
                     }catch(OperationCanceledException){stopped=true;}
                     catch(Exception ex){error=ex.Message;}
@@ -190,6 +208,9 @@ namespace KeyTempo
                 desc=app+"    ·    "+Ui.Steps(stepNo)+"    ·    "+Time((long)seconds)+Ui.T("    ·    F8 结束并查看","    ·    F8 to finish");
                 pct=stepNo/(double)Macro.Limit;
             }else{
+                int index=taskNo;
+                var playback=tasks[index];
+                seconds=Math.Max(0,seconds-Interlocked.Read(ref taskStart)/1000.0);
                 bool timed=playback.Mode=="Timed";
                 long clockValue=timed?(long)Math.Ceiling(Math.Max(0,playback.DurationSec-seconds)):(long)seconds;
                 string display=(timed?Ui.T("剩余 ","Left "):Ui.T("已用 ","Elapsed "))+Time(clockValue);
@@ -199,6 +220,16 @@ namespace KeyTempo
                 desc=app+"    ·    "+shortStatus+(stepNo==-1?Ui.T("    ·    等待中","    ·    Waiting"):Ui.F("    ·    第 {0} 步","    ·    Step {0}",Math.Max(1,stepNo)));
                 if(timed)pct=seconds/playback.DurationSec;
                 else pct=(Math.Max(1,roundNo)-1+(stepNo<0?1.0:stepNo/(double)playback.Steps.Count))/(playback.Mode=="Once"?1:playback.Rounds);
+                if(queueMode){
+                    if(taskList.SelectedIndex!=index){
+                        taskList.SelectedIndex=index;
+                        taskList.ScrollIntoView(taskList.Items[index]);
+                    }
+                    string task=(index+1)+" / "+tasks.Length;
+                    desc=task+"    ·    "+playback.Name+"    ·    "+desc;
+                    shortStatus=Ui.T("任务 ","Task ")+task+"    ·    "+display;
+                    pct=(index+Math.Min(1,pct))/tasks.Length;
+                }
             }
             overlay.Text=shortStatus+"    ·    "+(recording&&!initializing?Ui.T("F8 结束","F8 Finish"):Ui.T("F10 停止","F10 Stop"));
             overlay.Foreground=recording?Brushes.LightSalmon:Brushes.Aquamarine;
@@ -221,6 +252,14 @@ namespace KeyTempo
             }else{
                 shown=before?Ui.T("已取消","Cancelled"):Ui.T("已停止","Stopped");detail=error??shown;
             }
+            if(queueMode && !before){
+                string time=Time((long)Math.Round(clock.Elapsed.TotalSeconds));
+                if(error==null)detail=Ui.F("任务 {0} / {1}    ·    {2}    ·    总用时 {3}    ·    已释放按键","Task {0} / {1}    ·    {2}    ·    Total time {3}    ·    Keys released",taskNo+1,tasks.Length,tasks[taskNo].Name,time);
+                else detail=Ui.F("任务 {0} / {1}    ·    {2}","Task {0} / {1}    ·    {2}",taskNo+1,tasks.Length,error);
+                taskList.SelectedIndex=taskNo;
+                taskList.ScrollIntoView(taskList.Items[taskNo]);
+            }
+            tasks=null;
             Status(shown,detail);
             if(error!=null){
                 if(!win.IsActive){

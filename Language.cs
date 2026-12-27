@@ -54,8 +54,22 @@ namespace KeyTempo
         {
             var r=window.Resources;
             r["TextNew"]=T("＋  新建脚本","+  New script");
-            r["TextLibrary"]=T("脚本库","Script library");
-            r["TextEmptyLibrary"]=T("保存后，脚本会列在这里","Saved scripts appear here.");
+            r["TextLibrary"]=T("常用脚本","Scripts");
+            r["TextQueue"]=T("任务队列","Queue");
+            r["TextQueuePlay"]=T("▶  运行队列  F9","▶  Run queue  F9");
+            r["TextPin"]=T("置顶","Pin to top");
+            r["TextUnpinScript"]=T("取消置顶","Unpin script");
+            r["TextDrag"]=T("上下拖动排序，也可拖到任务队列","Drag to reorder or drop on Queue");
+            r["TextDrop"]=T("把左边的脚本拖到这里","Drag a script here from the left");
+            r["TextQueueTip"]=T("拖入或点击常用脚本添加任务。上下拖动调整顺序，同一脚本可添加多次。","Drag or click scripts on the left to add tasks. Drag to reorder. You can repeat a script.");
+            r["TextQueueHint"]=T("每项使用文件中已保存的时长或次数，完成后自动运行下一项。","Each task uses its saved duration or count, then the next task starts automatically.");
+            r["TextQueueClear"]=T("清空队列","Clear queue");
+            r["TextQueueRemove"]=T("移出队列","Remove task");
+            r["TextQueueAdd"]=T("加入任务队列","Add to queue");
+            r["TextQueueEnter"]=T("Enter   添加选中的脚本","Enter   Add selected script");
+            r["TextQueueFoot"]=T("队列自动保存。F10 停止整个队列，切换目标窗口也会停止。","Queue saved automatically. F10 or switching windows stops the whole queue.");
+            r["TextEmptyLibrary"]=T("打开或保存的脚本会列在这里","Open or save a script to add it here.");
+            r["TextRemoveLibrary"]=T("从脚本库移除，保留原文件","Remove from library and keep the file");
             r["TextOpen"]=T("打开脚本…","Open script…");
             r["TextFolder"]=T("打开脚本目录","Open scripts folder");
             r["TextF8"]=T("F8   录制 / 结束录制","F8   Start / stop recording");

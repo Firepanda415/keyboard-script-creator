@@ -17,12 +17,6 @@ using Microsoft.Win32;
 
 namespace KeyTempo
 {
-    public sealed class LibraryRow
-    {
-        public string File {get;set;}
-        public string Name {get;set;}
-        public string Note {get;set;}
-    }
     public sealed class Row
     {
         public int No {get;set;}
@@ -36,6 +30,7 @@ namespace KeyTempo
         readonly Window win;
         readonly DataGrid grid;
         readonly ListBox library;
+        readonly ScriptLibrary scripts;
         readonly string home;
         string file,target="",saved;
         bool loading,modal;
@@ -72,12 +67,14 @@ namespace KeyTempo
             try{MessageBox.Show(win,text,"KeyTempo",MessageBoxButton.OK,MessageBoxImage.Information);}
             finally{modal=false;}
         }
-        public Main(Window w,string folder,string arg)
+        public Main(Window w,string folder,string arg,string indexFile=null)
         {
             win=w;home=folder;grid=Get<DataGrid>("Steps");library=Get<ListBox>("Library");
             Directory.CreateDirectory(home);
+            scripts=new ScriptLibrary(home,indexFile);
             InitSessions();
             SetHeaders();
+            InitQueue();
             Click("SwitchLanguage",SwitchLanguage);
             Click("New",()=>{if(Confirm())SetDoc(new Macro(),null);});
             Click("Open",Browse);
@@ -95,10 +92,11 @@ namespace KeyTempo
             Click("Undo",()=>{if(prev!=null){steps=prev;prev=null;BindTarget(prevTarget);Draw(0);Status(Ui.T("已撤销","Undone"),Ui.T("已恢复上一步编辑前的动作和目标程序。","Restored the previous steps and target."));}});
             grid.SelectionChanged+=(s,e)=>RowState();
             grid.MouseDoubleClick+=(s,e)=>{if(grid.SelectedIndex>=0 && ItemsControl.ContainerFromElement(grid,e.OriginalSource as DependencyObject) is DataGridRow)Safe(()=>Editor(grid.SelectedIndex,false));};
+            library.AddHandler(Button.ClickEvent,new RoutedEventHandler(LibraryAction));
             library.SelectionChanged+=(s,e)=>{
-                if(loading||busy)return;
+                if(loading||busy||queueMode)return;
                 var row=library.SelectedItem as LibraryRow;
-                if(row!=null && row.File!=file)Safe(()=>{try{LoadFile(row.File);}finally{SelectCurrent();}});
+                if(row!=null && !String.Equals(row.File,file,StringComparison.OrdinalIgnoreCase))Safe(()=>{try{LoadFile(row.File);}finally{SelectCurrent();}});
             };
             foreach(string k in new[]{"ScriptName","Rounds","Duration","Period","Jitter"})TBox(k).TextChanged+=(s,e)=>Dirty();
             Mode.SelectionChanged+=(s,e)=>{ModeUI();Dirty();};
@@ -111,8 +109,9 @@ namespace KeyTempo
             };
             win.PreviewKeyDown+=(s,e)=>{
                 if(busy)return;
+                if(drag!=null){if(e.Key==Key.Escape)CancelDrag();e.Handled=true;return;}
                 if(Keyboard.Modifiers==ModifierKeys.Control){
-                    if(e.Key==Key.S){e.Handled=true;Safe(()=>Save(false));}
+                    if(e.Key==Key.S){e.Handled=true;if(!queueMode)Safe(()=>Save(false));}
                     if(e.Key==Key.O){e.Handled=true;Safe(Browse);}
                     if(e.Key==Key.N){e.Handled=true;Safe(()=>{if(Confirm())SetDoc(new Macro(),null);});}
                 }else if(grid.IsKeyboardFocusWithin && grid.SelectedIndex>=0){
@@ -136,6 +135,10 @@ namespace KeyTempo
         }
         void Ready()
         {
+            if(queueMode){
+                Status(Ui.T("队列就绪","Queue ready"),Ui.T("F9 依次运行已保存的脚本。所有任务都在同一个目标窗口中执行。","F9 runs the saved scripts in order in the same target window."));
+                return;
+            }
             Status(Ui.T("就绪","Ready"),Ui.T("在目标窗口按 F8 录制，按 F9 回放。点击上方按钮后有 3 秒切换窗口。","In the target window, press F8 to record or F9 to play. The buttons give you 3 seconds to switch windows."));
         }
         void SwitchLanguage()
@@ -149,7 +152,7 @@ namespace KeyTempo
                 TBox("ScriptName").Text=Ui.DefaultName;
             }
             Ui.Apply(win);SetHeaders();ModeUI();BindTarget(target);
-            Draw(index);ReloadLibrary();Ready();LocalizeSession();
+            Draw(index);ReloadLibrary();UpdateQueueView();Ready();LocalizeSession();
             try{Ui.Save();}
             catch(IOException){PreferenceWarning();}
             catch(UnauthorizedAccessException){PreferenceWarning();}
@@ -212,6 +215,7 @@ namespace KeyTempo
         }
         void SetDoc(Macro doc,string path)
         {
+            if(queueMode)SetQueue(false);
             loading=true;
             try{
                 file=path;steps=doc.Steps;prev=null;
@@ -223,8 +227,10 @@ namespace KeyTempo
                 TBox("Jitter").Text=(doc.JitterMs>0?doc.JitterMs:20).ToString();
                 Box("Mouse").IsChecked=doc.Mouse;Box("Vary").IsChecked=doc.JitterMs>0;
                 ModeUI();Draw(steps.Count>0?0:-1);saved=Scripts.Encode(Build());
+                if(path!=null)scripts.Remember(path,doc,true);
                 ReloadLibrary();
                 Ready();
+                if(path!=null)SaveLibrary();
             }finally{loading=false;Dirty();}
         }
         bool Changed()
@@ -235,8 +241,8 @@ namespace KeyTempo
         {
             if(loading)return;
             bool dirty=Changed();
-            Get<TextBlock>("Dirty").Visibility=dirty?Visibility.Visible:Visibility.Collapsed;
-            win.Title=(dirty?"*  ":"")+TBox("ScriptName").Text.Trim()+"   ·   KeyTempo";
+            Get<TextBlock>("Dirty").Visibility=dirty&&!queueMode?Visibility.Visible:Visibility.Collapsed;
+            win.Title=(dirty?"*  ":"")+(queueMode?Ui.T("任务队列","Queue"):TBox("ScriptName").Text.Trim())+"   ·   KeyTempo";
         }
         bool Confirm()
         {
@@ -247,28 +253,49 @@ namespace KeyTempo
             finally{modal=false;}
             return r==MessageBoxResult.No || r==MessageBoxResult.Yes && Save(false);
         }
+        void SaveLibrary()
+        {
+            try{scripts.Save();}
+            catch(Exception ex){Status(Ui.T("本次有效","Session only"),Ui.T("无法保存脚本库。","Could not save the library. ")+ex.Message);}
+        }
+        void LibraryAction(object sender,RoutedEventArgs e)
+        {
+            var button=e.OriginalSource as Button;
+            if(button==null || (button.Name!="RemoveFromLibrary" && button.Name!="PinScript"))return;
+            e.Handled=true;
+            var row=button.DataContext as LibraryRow;
+            if(row==null || busy || modal)return;
+            Safe(()=>{
+                if(button.Name=="PinScript"){
+                    scripts.TogglePin(row);
+                    ReloadLibrary(row.File);
+                    Status(row.Pinned?Ui.T("已置顶","Pinned"):Ui.T("取消置顶","Unpinned"),row.Name);
+                }else{
+                    scripts.Remove(row);
+                    ReloadLibrary();
+                    Status(Ui.T("已移除","Removed"),Ui.F("已从脚本库移除「{0}」，原文件保留。","Removed {0} from the library. The original file is unchanged.",row.Name));
+                }
+                SaveLibrary();
+            });
+        }
         void SelectCurrent()
         {
             bool old=loading;loading=true;
             try{library.SelectedItem=library.Items.Cast<LibraryRow>().FirstOrDefault(l=>String.Equals(file,l.File,StringComparison.OrdinalIgnoreCase));}
             finally{loading=old;}
         }
-        void ReloadLibrary()
+        void ReloadLibrary(string reveal=null)
         {
             bool old=loading;loading=true;
             try{
                 Directory.CreateDirectory(home);
-                var rows=new List<LibraryRow>();
-                foreach(var f in new DirectoryInfo(home).GetFiles("*.json").OrderByDescending(f=>f.LastWriteTimeUtc)){
-                    try{
-                        Macro m=Scripts.Load(f.FullName);
-                        string len=m.Mode=="Timed"?Time(m.DurationSec):m.Mode=="Count"?Ui.Rounds(m.Rounds):Ui.T("单次","Once");
-                        rows.Add(new LibraryRow{File=f.FullName,Name=m.Name,Note=Ui.Steps(m.Steps.Count)+"    ·    "+len});
-                    }catch{ }
-                }
+                var rows=scripts.Rows();
                 library.ItemsSource=rows;Label("LibraryCount").Text=rows.Count.ToString();
                 Label("EmptyLibrary").Visibility=rows.Count==0?Visibility.Visible:Visibility.Collapsed;
                 SelectCurrent();
+                var show=rows.FirstOrDefault(r=>String.Equals(reveal??file,r.File,StringComparison.OrdinalIgnoreCase));
+                if(show!=null)library.ScrollIntoView(show);
+                RefreshQueue(taskList.SelectedIndex);
             }finally{loading=old;}
         }
         void Browse()
@@ -282,13 +309,19 @@ namespace KeyTempo
         {
             if(!String.Equals(Path.GetExtension(path),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException(Ui.T("请选择 KeyTempo 的 JSON 脚本。","Select a KeyTempo JSON script."));
             var doc=Scripts.Load(path);
-            if(Confirm())SetDoc(doc,Path.GetFullPath(path));
+            if(queueMode){
+                path=Path.GetFullPath(path);
+                scripts.Remember(path,doc,true);
+                ReloadLibrary(path);
+                Enqueue(new LibraryRow(path,doc),scripts.Queue.Count);
+            }else if(Confirm())SetDoc(doc,Path.GetFullPath(path));
         }
         bool Save(bool copy)
         {
             Macro doc=Build();
             string path=file;
-            if(copy||file==null){
+            bool add=copy||file==null;
+            if(add){
                 string proposal=String.Concat(doc.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c)).Trim('.');
                 if(copy)proposal+=Ui.T(" - 副本"," - Copy");
                 var d=new SaveFileDialog{FileName=proposal+".json",Title=Ui.T("保存独立脚本","Save script"),Filter=Ui.T("KeyTempo 脚本 (*.json)|*.json","KeyTempo scripts (*.json)|*.json"),InitialDirectory=home,AddExtension=true,DefaultExt=".json",OverwritePrompt=true};
@@ -299,7 +332,8 @@ namespace KeyTempo
                 doc.Name=Path.GetFileNameWithoutExtension(path);if(doc.Name.Length>80)doc.Name=doc.Name.Substring(0,80);
             }
             Scripts.Write(path,doc);file=path;saved=Scripts.Encode(doc);TBox("ScriptName").Text=doc.Name;
-            ReloadLibrary();Dirty();Status(Ui.T("已保存","Saved"),path);return true;
+            scripts.Remember(path,doc,add);
+            ReloadLibrary();Dirty();Status(Ui.T("已保存","Saved"),path);SaveLibrary();return true;
         }
         void Remember()
         {

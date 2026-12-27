@@ -7,9 +7,11 @@ using System.Windows.Threading;
 
 [assembly:AssemblyTitle("KeyTempo")]
 [assembly:AssemblyProduct("KeyTempo")]
+[assembly:AssemblyCopyright("Copyright (c) 2026 Muqing Zheng")]
+[assembly:AssemblyMetadata("License","LicenseRef-MITNC-1.0")]
 [assembly:AssemblyDescription("KeyTempo | Keyboard and mouse recorder | 键鼠录制与定时回放")]
-[assembly:AssemblyVersion("1.1.0.0")]
-[assembly:AssemblyFileVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.2.0.0")]
+[assembly:AssemblyFileVersion("1.2.0.0")]
 
 namespace KeyTempo
 {
@@ -36,7 +38,8 @@ namespace KeyTempo
                     app.MainWindow=view;
                     string folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Scripts");
                     PrepareFolder(folder);
-                    new KeyTempo.Main(view,folder,args.Length>0?args[0]:null);
+                    string index=Path.Combine(Path.GetDirectoryName(Ui.PreferencePath),"library-v1.dat");
+                    new KeyTempo.Main(view,folder,args.Length>0?args[0]:null,index);
                     return app.Run(view);
                 }catch(Exception ex){MessageBox.Show(ex.GetBaseException().Message,"KeyTempo",MessageBoxButton.OK,MessageBoxImage.Error);return 1;}
             }

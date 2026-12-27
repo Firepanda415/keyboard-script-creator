@@ -43,10 +43,208 @@ namespace KeyTempo
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(rt));
             using(var st=File.Create(Path.Combine("out",filename)))png.Save(st);
         }
+        static Button LibraryButton(DependencyObject root,string name="RemoveFromLibrary")
+        {
+            var button=root as Button;
+            if(button!=null && button.Name==name)return button;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++){
+                var found=LibraryButton(VisualTreeHelper.GetChild(root,i),name);
+                if(found!=null)return found;
+            }
+            return null;
+        }
+        static void RemoveRow(Window w,ListBox list,int i)
+        {
+            var content=(FrameworkElement)w.Content;
+            content.Measure(new Size(w.Width,w.Height));
+            content.Arrange(new Rect(0,0,w.Width,w.Height));
+            content.UpdateLayout();
+            var row=list.ItemContainerGenerator.ContainerFromIndex(i);
+            var button=row==null?null:LibraryButton(row);
+            Check(button!=null && button.DataContext==list.Items[i],"remove button targets its own row");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        static void TestLibrary()
+        {
+            string dir=Path.GetFullPath(Path.Combine("out","library-"+Guid.NewGuid().ToString("N")));
+            string home=Path.Combine(dir,"Scripts"),index=Path.Combine(dir,"library.dat");
+            string first=Path.Combine(dir,"测试.json"),second=Path.Combine(dir,"second.json");
+            string local=Path.Combine(home,"script.json");
+            Directory.CreateDirectory(home);
+            var doc=new Macro{Name="同名脚本",Mode="Count",Rounds=7};
+            doc.Steps.Add(new Step(0,"Tap","E"));
+            Scripts.Write(local,doc);Scripts.Write(first,doc);Scripts.Write(second,doc);
+            string initial=File.ReadAllText(first);
+            Func<string,Window> open=path=>{
+                var win=KeyTempo.Main.View("Main.xaml");
+                new KeyTempo.Main(win,home,path,index);
+                return win;
+            };
+            var w=open(first);
+            var list=(ListBox)w.FindName("Library");
+            Check(list.Items.Count==2 && list.SelectedIndex==0 && ((LibraryRow)list.Items[0]).File==first,"opened file outside Scripts appears above discovered files");
+            Check(Directory.GetFiles(home).Length==1 && !File.ReadAllText(index).Contains("DelayMs"),"library stores references without copying steps");
+            w=open(second);list=(ListBox)w.FindName("Library");
+            Check(list.Items.Count==3 && ((LibraryRow)list.Items[1]).File==first,"same-named files survive restart by full path");
+            list.SelectedIndex=1;
+            Check(list.SelectedIndex==0 && ((LibraryRow)list.Items[0]).File==first && list.Items.Count==3,"reopening moves to top without duplication");
+            var name=(TextBox)w.FindName("ScriptName");
+            name.Text="编辑中";
+            RemoveRow(w,list,1);
+            Check(list.Items.Count==2 && name.Text=="编辑中" && w.Title.StartsWith("*") && list.SelectedIndex==0,"removing another row leaves the active edit alone");
+            RemoveRow(w,list,0);
+            Check(list.SelectedIndex==-1 && list.Items.Count==1 && name.Text=="编辑中" && File.ReadAllText(first)==initial && File.ReadAllText(second)==initial,"removing current row keeps the open document and original files");
+            RemoveRow(w,list,0);
+            w=open(null);list=(ListBox)w.FindName("Library");
+            Check(list.Items.Count==0 && File.ReadAllText(local)==initial,"removed discovered scripts stay hidden across restart without deletion");
+            w=open(local);list=(ListBox)w.FindName("Library");
+            Check(list.Items.Count==1 && list.SelectedIndex==0,"explicitly reopening restores a removed file");
+            w=open(first);list=(ListBox)w.FindName("Library");
+            ((TextBox)w.FindName("ScriptName")).Text="已更新";
+            ((Button)w.FindName("Save")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(((LibraryRow)list.Items[0]).Name=="已更新" && Scripts.Load(first).Name=="已更新","save updates both external file and its library row");
+            var store=new ScriptLibrary(home,index);
+            store.Remember(first.ToUpperInvariant(),doc,true);
+            Check(store.Rows().Count==2,"case-insensitive path identity");
+            Snapshot(w,"Library.png");
+            foreach(string f in new[]{first,second,local,index})File.Delete(f);
+            Directory.Delete(home);Directory.Delete(dir);
+        }
+        static void Layout(Window w)
+        {
+            var surface=(FrameworkElement)w.Content;
+            surface.Measure(new Size(w.Width,w.Height));
+            surface.Arrange(new Rect(0,0,w.Width,w.Height));surface.UpdateLayout();
+            w.Dispatcher.Invoke(new Action(()=>{}),System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            surface.UpdateLayout();
+        }
+        static Point RowPoint(Window w,ListBox list,int index,double height)
+        {
+            Layout(w);
+            var item=(ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index);
+            if(item==null)throw new Exception("Missing rendered row "+index);
+            return item.TranslatePoint(new Point(22,item.ActualHeight*height),(UIElement)w.Content);
+        }
+        static void TestQueue()
+        {
+            var f=new Fake();
+            var timed=new Macro{Name="Hold",Mode="Timed",DurationSec=1,JitterMs=0,Steps=new List<Step>{new Step(0,"Down","E"),new Step(2000,"Up","E")}};
+            var repeated=new Macro{Name="Repeat",Mode="Count",Rounds=2,PeriodMs=200,JitterMs=0,Steps=new List<Step>{new Step(0,"Tap","鼠标右键")}};
+            var once=new Macro{Name="Once",Mode="Once",JitterMs=0,Steps=new List<Step>{new Step(20,"Tap","Space")}};
+            var sequence=new[]{timed,repeated,once,once};
+            var started=new List<int>();
+            TaskSequence.Run(f,sequence,started.Add,(r,s)=>{},50);
+            Check(String.Join(" ",started)=="0 1 2 3" && String.Join(" ",f.events)=="0+69 1000-69 1000+2 1055-2 1200+2 1255-2 1275+32 1330-32 1350+32 1405-32","timed, counted and repeated tasks run sequentially and release each key");
+            started.Clear();f=new Fake{StopAt=1030};
+            try{TaskSequence.Run(f,sequence,started.Add,(r,s)=>{},80);}catch(OperationCanceledException){}
+            Check(started.Count==2 && f.events.Last()=="1030-2","stop in second task releases mouse and prevents later tasks");
+            started.Clear();f=new Fake();
+            try{TaskSequence.Run(f,new[]{once,repeated},i=>{started.Add(i);if(i==0)f.StopAt=75;},(r,s)=>{},1);}catch(OperationCanceledException){}
+            Check(started.SequenceEqual(new[]{0}) && f.events.Last()=="75-32","stop on transition never starts the next task");
+            once.Target="OtherApp";
+            bool mismatch=false;
+            try{TaskSequence.CheckTargets(sequence,"Practice");}catch(InvalidOperationException){mismatch=true;}
+            Check(mismatch,"a later target mismatch blocks the whole queue");
+            once.Target="";TaskSequence.CheckTargets(sequence,"Practice");
+            Fail(()=>TaskSequence.Load(new List<LibraryRow>()),"empty queue cannot play");
+
+            string root=Path.GetFullPath(Path.Combine("out","queue-"+Guid.NewGuid().ToString("N")));
+            string home=Path.Combine(root,"Scripts"),index=Path.Combine(root,"library.dat");
+            Directory.CreateDirectory(home);
+            string a=Path.Combine(home,"A.json"),b=Path.Combine(root,"B.json"),c=Path.Combine(home,"C.json"),d=Path.Combine(root,"D.json");
+            timed.Name="按住 E 一秒";repeated.Name="右键两次";once.Name="按空格";
+            Scripts.Write(a,timed);Scripts.Write(b,repeated);Scripts.Write(c,once);Scripts.Write(d,once);
+            var w=KeyTempo.Main.View("Main.xaml");
+            var ui=new KeyTempo.Main(w,home,b,index);
+            var list=(ListBox)w.FindName("Library");var tasks=(ListBox)w.FindName("TaskList");
+            Func<int,LibraryRow> row=i=>(LibraryRow)list.Items[i];
+            Func<int,LibraryRow> task=i=>(LibraryRow)tasks.Items[i];
+            Func<string,int> find=path=>list.Items.Cast<LibraryRow>().ToList().FindIndex(x=>x.File==path);
+            Action<ListBox,int,string> press=(box,i,key)=>{
+                Layout(w);
+                var btn=LibraryButton(box.ItemContainerGenerator.ContainerFromIndex(i),key);
+                if(btn==null)throw new Exception("Missing "+key);
+                btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            };
+            Action<ListBox,int,Point> drag=(box,i,p)=>{
+                ui.BeginDrag(box,i,RowPoint(w,box,i,.5));ui.TrackDrag(p);ui.FinishDrag(p);Layout(w);
+            };
+            press(list,find(a),"PinScript");
+            Check(row(0).Pinned && row(0).File==a && ((LibraryRow)list.SelectedItem).File==b,"pin a discovered row without switching documents");
+            press(list,0,"PinScript");Check(!row(0).Pinned,"click the star again to unpin");
+            press(list,0,"PinScript");
+            drag(list,2,RowPoint(w,list,1,.15));
+            Check(row(0).File==a && row(1).File==c && row(2).File==b,"drag upward to reorder scripts");
+            var store=new ScriptLibrary(home,index);store.Remember(b,repeated,true);
+            var order=store.Rows();
+            Check(order[0].Pinned && order[1].File==c && order[2].File==b,"pinning and manual order survive restart and reopen");
+            store.Remember(d,once,true);Check(store.Rows()[1].File==d,"new script goes under pins");
+            drag(list,2,RowPoint(w,list,0,.78));
+            Check(row(1).File==b && row(1).Pinned,"dropping into pinned group pins the script");
+            drag(list,1,RowPoint(w,list,2,.80));
+            Check(!row(2).Pinned && row(2).File==b,"drag down across the pin boundary to unpin");
+            var queueTab=(Button)w.FindName("QueueTab");
+            drag(list,0,queueTab.TranslatePoint(new Point(20,14),(UIElement)w.Content));
+            Check(tasks.Items.Count==1 && task(0).File==a && ((FrameworkElement)w.FindName("QueueView")).Visibility==Visibility.Visible,"drop directly on Queue tab");
+            drag(list,find(b),RowPoint(w,tasks,0,.85));
+            drag(list,find(c),RowPoint(w,tasks,1,.15));
+            Check(tasks.Items.Count==3 && task(1).File==c && task(2).File==b,"insert script between existing tasks");
+            drag(tasks,2,RowPoint(w,tasks,1,.15));
+            Check(task(1).File==b && task(2).File==c,"drag to reorder queued scripts");
+            drag(list,find(c),RowPoint(w,tasks,2,.85));
+            Check(tasks.Items.Count==4 && task(3).File==c && task(2)!=task(3),"the same script can run twice");
+            press(tasks,3,"TaskUp");press(tasks,2,"TaskRemove");press(tasks,0,"TaskDown");
+            Check(task(0).File==b && task(1).File==a && task(2).File==c && tasks.Items.Count==3,"queue row controls edit the intended task");
+            press(tasks,1,"TaskUp");
+            var restarted=new ScriptLibrary(home,index);
+            Check(restarted.Queue.Select(q=>q.File).SequenceEqual(new[]{a,b,c}),"queue order is persistent");
+            var loaded=TaskSequence.Load(restarted.Queue);
+            Check(loaded[0].DurationSec==1 && loaded[1].Rounds==2 && loaded[2].Mode=="Once","reload each task's saved settings");
+            var editor=(TextBox)w.FindName("ScriptName");
+            ((Button)w.FindName("LibraryTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.Text="未保存的修改";
+            queueTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ((Button)w.FindName("LibraryTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(editor.Text=="未保存的修改" && w.Title.StartsWith("*"),"switching tabs preserves unsaved editor changes");
+            queueTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Snapshot(w,"Queue-zh.png");
+            timed.Name="Hold E for 1 s";repeated.Name="Right-click twice";once.Name="Tap Space";
+            foreach(var entry in new[]{new {Path=a,Doc=timed},new {Path=b,Doc=repeated},new {Path=c,Doc=once}}){
+                Scripts.Write(entry.Path,entry.Doc);
+                restarted.Remember(entry.Path,entry.Doc,false);
+            }
+            restarted.Save();
+            var fresh=KeyTempo.Main.View("Main.xaml");
+            var another=new KeyTempo.Main(fresh,home,null,index);
+            ((Button)fresh.FindName("SwitchLanguage")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ((Button)fresh.FindName("QueueTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(((ListBox)fresh.FindName("TaskList")).Items.Count==3 && ((Button)fresh.FindName("Play")).Content.ToString().Contains("Run queue"),"English queue restores without auto-playing");
+            Check(((LibraryRow)((ListBox)fresh.FindName("TaskList")).Items[0]).Name==timed.Name,"queue displays updated names from saved scripts");
+            Snapshot(fresh,"Queue-en.png");Ui.English=false;
+            var cleared=KeyTempo.Main.View("Main.xaml");
+            var checkUi=new KeyTempo.Main(cleared,home,null,index);
+            ((Button)cleared.FindName("QueueTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var checkList=(ListBox)cleared.FindName("Library");
+            RemoveRow(cleared,checkList,0);
+            Check(((ListBox)cleared.FindName("TaskList")).Items.Count==3 && Scripts.Load(a).Name==timed.Name,"library removal never removes queued tasks or files");
+            ((Button)cleared.FindName("QueueClear")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(new ScriptLibrary(home,index).Queue.Count==0 && !((Button)cleared.FindName("Play")).IsEnabled && ((StackPanel)cleared.FindName("EmptyQueue")).Visibility==Visibility.Visible,"clearing persists and disables empty queue playback");
+            ((Button)cleared.FindName("LibraryTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(((Button)cleared.FindName("Play")).IsEnabled && ((TextBlock)cleared.FindName("RecordHint")).Text.Contains("F8"),"script mode restores single-script controls");
+            GC.KeepAlive(checkUi);
+            File.Delete(c);Fail(()=>TaskSequence.Load(restarted.Queue),"missing task stops preflight");
+            Scripts.Write(c,new Macro());Fail(()=>TaskSequence.Load(restarted.Queue),"invalid later script stops preflight");
+            foreach(string path in new[]{a,b,c,d,index})File.Delete(path);
+            Directory.Delete(home);Directory.Delete(root);
+            GC.KeepAlive(another);
+        }
         [STAThread]
         public static int Main()
         {
             try{
+                using(var stream=typeof(Tests).Assembly.GetManifestResourceStream("LICENSE"))
+                using(var reader=new StreamReader(stream,Encoding.UTF8))
+                    Check(reader.ReadToEnd()==File.ReadAllText("LICENSE",Encoding.UTF8),"embedded license matches the source distribution");
                 Check(KeyTempo.Main.ParseDuration("04:00:00")==14400 && KeyTempo.Main.ParseDuration("0：05：00")==300,"duration parser");
                 Check(KeyTempo.Main.ParsePeriod("0.025")==25,"subsecond period");
                 Fail(()=>KeyTempo.Main.ParseDuration("00:60:00"),"reject invalid minutes");
@@ -106,6 +304,7 @@ namespace KeyTempo
                 Ui.PreferencePath=Path.GetFullPath(Path.Combine("out","test-language.txt"));
                 Ui.English=false;
                 var app=new Application();
+                TestLibrary();TestQueue();
                 var w=KeyTempo.Main.View("Main.xaml");
                 var main=new KeyTempo.Main(w,Path.GetFullPath(home),Path.GetFullPath(path));
                 var toggle=(Button)w.FindName("SwitchLanguage");
