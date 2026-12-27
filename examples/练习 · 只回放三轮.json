@@ -1,0 +1,28 @@
+{
+  "Version": 1,
+  "Name": "练习 · 只回放三轮",
+  "Target": "KeyTempo",
+  "Mode": "Count",
+  "DurationSec": 14400,
+  "Rounds": 3,
+  "PeriodMs": 1000,
+  "JitterMs": 20,
+  "Mouse": true,
+  "Steps": [
+    {
+      "DelayMs": 0,
+      "Action": "Tap",
+      "Key": "E"
+    },
+    {
+      "DelayMs": 170,
+      "Action": "Tap",
+      "Key": "鼠标左键"
+    },
+    {
+      "DelayMs": 160,
+      "Action": "Tap",
+      "Key": "鼠标右键"
+    }
+  ]
+}

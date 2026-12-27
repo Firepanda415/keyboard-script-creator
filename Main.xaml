@@ -1,0 +1,206 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="KeyTempo  ·  定时按键" Width="1040" Height="708" MinWidth="910" MinHeight="570"
+ WindowStartupLocation="CenterScreen" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
+ UseLayoutRounding="True" Background="#F4F6F9" Foreground="#172C3F" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Muted" Color="#5F7385"/>
+  <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#17334A"/>
+   <Setter Property="BorderBrush" Value="#D4DDE5"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="13,6"/><Setter Property="MinHeight" Value="32"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="b" CornerRadius="7" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}"
+      BorderBrush="{TemplateBinding BorderBrush}" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#22AAA5"/><Setter TargetName="b" Property="Opacity" Value="0.85"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.64"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.43"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="SideButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Foreground" Value="#E4F1F7"/><Setter Property="Background" Value="#213D54"/><Setter Property="BorderBrush" Value="#385167"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Foreground" Value="#192E42"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Padding" Value="7,3"/><Setter Property="BorderBrush" Value="#CAD7E0"/><Setter Property="Background" Value="White"/>
+   <Setter Property="MinHeight" Value="30"/><Setter Property="SelectionBrush" Value="#24B6A0"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+    <Border x:Name="b" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="5">
+     <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#00998B"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBox"><Setter Property="MinHeight" Value="30"/><Setter Property="Padding" Value="6,4"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  <Style TargetType="CheckBox"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Cursor" Value="Hand"/></Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#E0E7EE"/><Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style x:Key="Label" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="Margin" Value="0,0,0,6"/>
+  </Style>
+  <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#F0F4F8"/><Setter Property="Foreground" Value="#496276"/><Setter Property="FontSize" Value="12"/><Setter Property="Height" Value="32"/><Setter Property="Padding" Value="12,0"/><Setter Property="BorderThickness" Value="0"/></Style>
+  <Style TargetType="DataGridCell"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border Padding="12,3" Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter>
+   <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#005D56"/></Trigger></Style.Triggers>
+  </Style>
+ </Window.Resources>
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="204"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Border Background="#122A40" Padding="16,22,16,18">
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal" Margin="1,0,0,25">
+     <Border Width="34" Height="34" CornerRadius="9" Background="#5BE0C9">
+      <Path Stroke="#102E43" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 9,9 L 9,25 M 23,9 L 14,17 L 23,25"/>
+     </Border>
+     <TextBlock Text="KeyTempo" FontSize="21" FontWeight="SemiBold" Foreground="White" Margin="10,0,0,2"/>
+    </StackPanel>
+    <Button x:Name="New" Grid.Row="1" Background="#60DDC9" BorderBrush="#60DDC9" Height="38" FontWeight="SemiBold" Content="＋  新建脚本"/>
+    <DockPanel Grid.Row="2" Margin="4,21,1,9"><TextBlock Text="脚本库" Foreground="#AFBED0" FontSize="13"/><TextBlock x:Name="LibraryCount" Text="0" Foreground="#AFBED0" HorizontalAlignment="Right"/></DockPanel>
+    <Grid Grid.Row="3">
+     <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+      <ListBox.ItemTemplate><DataTemplate>
+       <StackPanel><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="#F2F6FB" FontWeight="SemiBold" ToolTip="{Binding Name}"/><TextBlock Text="{Binding Note}" FontSize="12" Foreground="#A9CED5" Margin="0,4,0,0"/></StackPanel>
+      </DataTemplate></ListBox.ItemTemplate>
+      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+       <Setter Property="Cursor" Value="Hand"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="bg" CornerRadius="7" Padding="11,10" Margin="0,1" Background="Transparent"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#1D394F"/></Trigger>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="bg" Property="Background" Value="#235066"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+      </Style></ListBox.ItemContainerStyle>
+     </ListBox>
+     <TextBlock x:Name="EmptyLibrary" Text="保存后，脚本会列在这里" Foreground="#9CB0C2" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Top" Margin="4,8"/>
+    </Grid>
+    <StackPanel Grid.Row="4" Margin="0,12,0,0">
+     <Button x:Name="Open" Content="打开脚本…" Style="{StaticResource SideButton}"/>
+     <Button x:Name="Folder" Content="打开脚本目录" Style="{StaticResource SideButton}" Margin="0,8,0,0"/>
+     <Border Height="1" Background="#314C62" Margin="0,18,0,12"/>
+     <TextBlock Foreground="#D1DFEB" Text="F8   录制 / 结束录制" FontSize="12" Margin="4,0,0,6"/>
+     <TextBlock Foreground="#D1DFEB" Text="F9   开始回放" FontSize="12" Margin="4,0,0,6"/>
+     <TextBlock Foreground="#75E2CF" Text="F10  紧急停止" FontWeight="SemiBold" FontSize="12" Margin="4,0,0,0"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <Grid Grid.Column="1" Margin="22,16,22,14">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <DockPanel Margin="0,0,0,13">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button x:Name="SaveAs" Content="另存为…" Margin="10,0,8,0"/>
+     <Button x:Name="Save" Content="保存" Background="#203E54" Foreground="White" BorderBrush="#203E54" Padding="19,6"/>
+    </StackPanel>
+    <TextBlock DockPanel.Dock="Left" Text="●" Foreground="#ED9C3C" x:Name="Dirty" Margin="2,0,5,0" Visibility="Collapsed" ToolTip="未保存"/>
+    <TextBox x:Name="ScriptName" FontSize="21" FontWeight="SemiBold" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="Transparent" Padding="1,3" MaxLength="80" ToolTip="点击修改脚本名称"/>
+   </DockPanel>
+   <Border Grid.Row="1" Background="#E2F5F1" BorderBrush="#C7E8E1" BorderThickness="1" CornerRadius="12" Padding="16,11">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+       <Button x:Name="Record" Content="●  录制  F8" Foreground="#BD3849" BorderBrush="#E2B9C1" Height="37" FontWeight="SemiBold"/>
+       <Button x:Name="Play" Content="▶  运行  F9" Background="#087D70" BorderBrush="#087D70" Foreground="White" Height="37" Margin="8,0" FontWeight="SemiBold"/>
+       <Button x:Name="Stop" Content="■  停止  F10" Height="37" IsEnabled="False"/>
+      </StackPanel>
+      <TextBlock x:Name="State" FontWeight="SemiBold" FontSize="16" Foreground="#0C605B" Text="就绪" TextTrimming="CharacterEllipsis"/>
+     </DockPanel>
+     <TextBlock Grid.Row="1" x:Name="Status" Text="在目标窗口按 F8 录制。点击按钮后有 3 秒切换窗口。" Foreground="#375F60" Margin="0,6,0,0" FontSize="12" TextTrimming="CharacterEllipsis"/>
+     <ProgressBar Grid.Row="2" Name="Progress" Height="4" Margin="0,9,0,1" Foreground="#0A9484" BorderThickness="0" Background="#BDE4DB" Maximum="1" Visibility="Collapsed"/>
+    </Grid>
+   </Border>
+   <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12" Padding="15,12">
+    <Grid x:Name="Config">
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel Margin="0,0,0,9">
+      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+       <Button x:Name="Minute" Padding="8,3" MinHeight="25" FontSize="12" Foreground="#087567" BorderBrush="#D5E7E6" Content="每分钟一次 · 4 小时"/>
+       <Button x:Name="Trial" Padding="8,3" MinHeight="25" FontSize="12" Margin="7,0,0,0" Content="单次试跑" ToolTip="临时只回放一次，不修改循环设置"/>
+      </StackPanel>
+      <TextBlock Text="运行设置" FontWeight="SemiBold" FontSize="15"/>
+     </DockPanel>
+     <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.22*"/><ColumnDefinition Width="1.17*"/><ColumnDefinition Width="1.32*"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,12,0"><TextBlock Style="{StaticResource Label}" Text="回放模式"/>
+       <ComboBox Name="Mode"><ComboBoxItem Content="按时长"/><ComboBoxItem Content="按次数"/><ComboBoxItem Content="仅一次"/></ComboBox>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,12,0">
+       <TextBlock x:Name="LengthLabel" Style="{StaticResource Label}" Text="总时长（时:分:秒）"/>
+       <TextBox Name="Duration" FontFamily="Consolas" FontSize="16" Text="04:00:00" MaxLength="9" ToolTip="例如 01:30:00 代表 1 小时 30 分钟"/>
+       <TextBox Name="Rounds" Text="1" Visibility="Collapsed"/>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Margin="0,0,12,0">
+       <TextBlock Style="{StaticResource Label}" Text="每轮起点间隔（秒）"/>
+       <TextBox Name="Period" Text="60" ToolTip="相邻两轮的开始时间间隔。0 表示连续运行，支持小数。"/>
+      </StackPanel>
+      <StackPanel Grid.Column="3">
+       <TextBlock Style="{StaticResource Label}" Text="随机偏移（毫秒）" ToolTip="独立调整步骤延迟和循环起点。不会变更脚本原值。"/>
+       <DockPanel><CheckBox x:Name="Vary" IsChecked="True" Content="启用  ±" Margin="0,0,8,0"/><TextBox Name="Jitter" Text="20" MinWidth="40" ToolTip="例如 20 表示在原等待时间附近浮动，最少保留 1 毫秒"/></DockPanel>
+      </StackPanel>
+     </Grid>
+     <DockPanel Grid.Row="2" Margin="0,11,0,0">
+      <CheckBox DockPanel.Dock="Right" Name="Mouse" Content="录制鼠标按键" Foreground="#3D566A" FontSize="13" ToolTip="支持左、右、中、两个侧键。点击发生在回放时的指针位置。"/>
+      <TextBlock DockPanel.Dock="Left" Text="目标程序" Foreground="#476075" FontSize="13" Margin="0,0,10,0"/>
+      <TextBlock DockPanel.Dock="Left" x:Name="Target" MaxWidth="193" Text="录制时确定" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+      <Button x:Name="Unpin" DockPanel.Dock="Left" FontSize="12" Padding="8,1" MinHeight="23" Margin="10,0,0,0" Content="解除绑定" Visibility="Collapsed"/>
+      <TextBlock Text="切换窗口即停止" FontSize="12" Foreground="{StaticResource Muted}" Margin="11,0,0,0"/>
+     </DockPanel>
+    </Grid>
+   </Border>
+   <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0,11,0,9">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel Margin="15,0,15,10">
+      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+       <Button Name="Add" Content="＋ 添加按键" FontSize="13" Padding="10,4"/>
+       <Button Name="LeftClick" Content="＋ 左键" Margin="7,0,0,0" FontSize="13" Padding="9,4" ToolTip="添加一次鼠标左键点击，回放时点击当前指针位置"/>
+       <Button Name="RightClick" Content="＋ 右键" Margin="7,0,0,0" FontSize="13" Padding="9,4" ToolTip="添加一次鼠标右键点击，回放时点击当前指针位置"/>
+       <Button Name="AddWait" Content="插入等待" Margin="7,0,0,0" FontSize="13" Padding="10,4"/>
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Left" FontSize="15" FontWeight="SemiBold" Text="动作序列"/>
+      <TextBlock Name="Summary" Margin="12,0,0,0" Foreground="{StaticResource Muted}" FontSize="12"/>
+     </DockPanel>
+     <DataGrid Grid.Row="1" Name="Steps" AutoGenerateColumns="False" CanUserResizeRows="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E7EDF3" HeadersVisibility="Column" BorderThickness="0" Background="White" SelectionMode="Single" RowHeight="37" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled">
+      <DataGrid.Resources>
+       <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#DAF2ED"/>
+       <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#E8F4F5"/>
+      </DataGrid.Resources>
+      <DataGrid.RowStyle><Style TargetType="DataGridRow"><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#DCF4EE"/></Trigger></Style.Triggers></Style></DataGrid.RowStyle>
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="序号" Binding="{Binding No}" Width="70"/>
+       <DataGridTextColumn Header="执行前等待（毫秒）" Binding="{Binding Delay}" Width="1.36*"/>
+       <DataGridTextColumn Header="按键" Binding="{Binding Button}" Width="1.15*"/>
+       <DataGridTextColumn Header="动作" Binding="{Binding Act}" Width="*"/>
+       <DataGridTextColumn Header="累计时间" Binding="{Binding At}" Width="1.15*"/>
+      </DataGrid.Columns>
+     </DataGrid>
+     <StackPanel Grid.Row="1" Name="EmptySteps" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
+      <TextBlock HorizontalAlignment="Center" Foreground="#334F65" FontSize="16" FontWeight="SemiBold" Text="还没有动作"/>
+      <TextBlock HorizontalAlignment="Center" Foreground="#6D8091" Margin="0,8,0,0" Text="在目标窗口按 F8 开始，再按 F8 结束。也可以手动添加按键和鼠标点击。" TextWrapping="Wrap" FontSize="13"/>
+     </StackPanel>
+     <DockPanel Grid.Row="2" Margin="13,8,13,0" LastChildFill="False">
+      <Button x:Name="Undo" Content="撤销" DockPanel.Dock="Right" Padding="10,4" FontSize="12" ToolTip="撤销上次编辑或重录"/>
+      <Button x:Name="Clear" Content="清空" DockPanel.Dock="Right" Padding="10,4" FontSize="12" Margin="0,0,7,0"/>
+      <StackPanel Orientation="Horizontal" x:Name="RowButtons">
+       <Button x:Name="Edit" Content="编辑" Padding="12,4" FontSize="13"/>
+       <Button x:Name="Duplicate" Content="复制" Padding="11,4" FontSize="13" Margin="6,0"/>
+       <Button x:Name="Up" Content="↑" Padding="12,2" ToolTip="上移"/>
+       <Button x:Name="Down" Content="↓" Padding="12,2" Margin="6,0" ToolTip="下移"/>
+       <Button x:Name="Delete" Content="删除" Padding="10,4" Foreground="#A33543" FontSize="13"/>
+      </StackPanel>
+     </DockPanel>
+    </Grid>
+   </Border>
+   <DockPanel Grid.Row="4" Margin="2,10,2,0">
+    <Button x:Name="Practice" DockPanel.Dock="Right" Content="练习窗口" Padding="9,1" MinHeight="24" FontSize="12"/>
+    <TextBlock Name="Foot" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Text="双击动作可编辑。录制只在手动开始后生效，请避开密码和聊天输入框。"/>
+   </DockPanel>
+  </Grid>
+ </Grid>
+</Window>
