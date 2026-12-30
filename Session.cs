@@ -97,6 +97,7 @@ namespace KeyTempo
             grid.IsEnabled=library.IsEnabled=Get<Grid>("Config").IsEnabled=TBox("ScriptName").IsEnabled=enabled;
             B("Stop").IsEnabled=!enabled;
             B("LibraryTab").IsEnabled=B("QueueTab").IsEnabled=Get<Border>("QueueView").IsEnabled=enabled;
+            Get<StackPanel>("QueueFiles").IsEnabled=enabled;
             B("Play").IsEnabled=enabled && (!queueMode || scripts.Queue.Count>0);
             RowState();
             Get<ProgressBar>("Progress").Visibility=!enabled?Visibility.Visible:Visibility.Collapsed;

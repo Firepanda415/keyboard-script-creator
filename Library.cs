@@ -15,7 +15,11 @@ namespace KeyTempo
         [DataMember] public bool Hidden { get; set; }
         [DataMember] public bool Pinned { get; set; }
         [DataMember] public string Target { get; set; }
+        [DataMember(EmitDefaultValue=false)] internal int PackedSlot;
         public int Number {get;set;}
+        internal Macro Embedded {get;private set;}
+        public string SourceLabel {get{return Embedded==null?Ui.T("引用文件","Linked file"):Ui.T("内嵌脚本","Embedded");}}
+        public string SourceTip {get{return Embedded==null?File:Ui.T("使用队列中保存的完整脚本","Uses the copy packed into the queue");}}
         public string AppName {get{return String.IsNullOrEmpty(Target)?Ui.T("当前窗口","Active window"):Target;}}
         public LibraryRow Copy(){return (LibraryRow)MemberwiseClone();}
         [DataMember] int steps;
@@ -24,6 +28,7 @@ namespace KeyTempo
 
         public LibraryRow(string path, Macro doc)
         {
+            if(path==null)Embedded=doc;
             File=path;Name=doc.Name;steps=doc.Steps.Count;mode=doc.Mode;Target=doc.Target;
             amount=mode=="Timed"?doc.DurationSec:doc.Rounds;
         }
@@ -42,6 +47,7 @@ namespace KeyTempo
         [DataMember] internal List<LibraryRow> History=new List<LibraryRow>();
         [DataMember] internal List<LibraryRow> Queue=new List<LibraryRow>();
         [DataMember] internal bool ManualOrder;
+        [DataMember(EmitDefaultValue=false)] internal List<Macro> Packed;
     }
 
     internal sealed class ScriptLibrary
@@ -66,7 +72,13 @@ namespace KeyTempo
                         :(LibraryData)serializer.ReadObject(stream);
                     if(saved==null)return;
                     data.ManualOrder=saved.ManualOrder;
-                    if(saved.Queue!=null)Queue.AddRange(saved.Queue.Where(r=>r!=null && !String.IsNullOrWhiteSpace(r.File)));
+                    if(saved.Queue!=null)foreach(var r in saved.Queue){
+                        if(r==null)continue;
+                        if(r.PackedSlot>0 && saved.Packed!=null && r.PackedSlot<=saved.Packed.Count){
+                            Macro doc=saved.Packed[r.PackedSlot-1];
+                            if(doc!=null && doc.Steps!=null)Queue.Add(new LibraryRow(null,doc));
+                        }else if(!String.IsNullOrWhiteSpace(r.File))Queue.Add(r);
+                    }
                     var rows=saved.History;
                     var seen=new HashSet<string>(Paths);
                     if(rows!=null)foreach(var r in rows)
@@ -123,11 +135,20 @@ namespace KeyTempo
         {
             if(index==null)return;
             Directory.CreateDirectory(Path.GetDirectoryName(index));
-            string tmp=index+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try{
-                using(var stream=File.Create(tmp))serializer.WriteObject(stream,data);
-                if(File.Exists(index))File.Replace(tmp,index,null);else File.Move(tmp,index);
-            }finally{if(File.Exists(tmp))File.Delete(tmp);}
+            var packed=new List<Macro>();
+            var slots=new Dictionary<Macro,int>();
+            foreach(var row in Queue){
+                if(row.Embedded==null){row.PackedSlot=0;continue;}
+                int slot;
+                if(!slots.TryGetValue(row.Embedded,out slot)){
+                    packed.Add(row.Embedded);
+                    slot=packed.Count;slots.Add(row.Embedded,slot);
+                }
+                row.PackedSlot=slot;
+            }
+            data.Packed=packed.Count==0?null:packed;
+            try{QueueFile.WriteAtomic(index,stream=>serializer.WriteObject(stream,data));}
+            finally{data.Packed=null;}
         }
         internal List<LibraryRow> Rows()
         {

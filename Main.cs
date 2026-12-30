@@ -111,8 +111,8 @@ namespace KeyTempo
                 if(busy)return;
                 if(drag!=null){if(e.Key==Key.Escape)CancelDrag();e.Handled=true;return;}
                 if(Keyboard.Modifiers==ModifierKeys.Control){
-                    if(e.Key==Key.S){e.Handled=true;if(!queueMode)Safe(()=>Save(false));}
-                    if(e.Key==Key.O){e.Handled=true;Safe(Browse);}
+                    if(e.Key==Key.S){e.Handled=true;if(queueMode){if(scripts.Queue.Count>0)Safe(SaveQueue);}else Safe(()=>Save(false));}
+                    if(e.Key==Key.O){e.Handled=true;if(queueMode)Safe(BrowseQueue);else Safe(Browse);}
                     if(e.Key==Key.N){e.Handled=true;Safe(()=>{if(Confirm())SetDoc(new Macro(),null);});}
                 }else if(grid.IsKeyboardFocusWithin && grid.SelectedIndex>=0){
                     if(e.Key==Key.Delete){e.Handled=true;Safe(()=>Modify("delete"));}
@@ -300,13 +300,14 @@ namespace KeyTempo
         }
         void Browse()
         {
-            var d=new OpenFileDialog{Title=Ui.T("打开 KeyTempo 脚本","Open a KeyTempo script"),InitialDirectory=home,Filter=Ui.T("KeyTempo 脚本 (*.json)|*.json","KeyTempo scripts (*.json)|*.json")};
+            var d=new OpenFileDialog{Title=Ui.T("打开 KeyTempo 脚本","Open a KeyTempo script"),InitialDirectory=home,Filter=Ui.T("脚本和队列 (*.json, *.ktqueue)|*.json;*.ktqueue","Scripts and queues (*.json, *.ktqueue)|*.json;*.ktqueue")};
             bool ok;modal=true;
             try{ok=d.ShowDialog(win)==true;}finally{modal=false;}
             if(ok)LoadFile(d.FileName);
         }
         void LoadFile(string path)
         {
+            if(QueueFile.IsQueue(path)){OpenQueue(path);return;}
             if(!String.Equals(Path.GetExtension(path),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException(Ui.T("请选择 KeyTempo 的 JSON 脚本。","Select a KeyTempo JSON script."));
             var doc=Scripts.Load(path);
             if(queueMode){

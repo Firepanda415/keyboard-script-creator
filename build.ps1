@@ -38,7 +38,7 @@ foreach($img in $images){
 }
 foreach($img in $images){$writer.Write([byte[]]$img.Data)}
 $writer.Dispose();$icon.Dispose()
-$common = @('/nologo','/platform:x64','/optimize+','/utf8output','/warn:4','/resource:LICENSE,LICENSE','/resource:examples\Demo.json,Demo.json','/resource:Main.xaml,Main.xaml','/resource:Edit.xaml,Edit.xaml','/win32manifest:app.manifest','/win32icon:out\App.ico') + $refs + @('App.cs','Language.cs','Library.cs','Queue.cs','Core.cs','WinInput.cs','Main.cs','Session.cs')
+$common = @('/nologo','/platform:x64','/optimize+','/utf8output','/warn:4','/resource:LICENSE,LICENSE','/resource:examples\Demo.json,Demo.json','/resource:Main.xaml,Main.xaml','/resource:Edit.xaml,Edit.xaml','/win32manifest:app.manifest','/win32icon:out\App.ico') + $refs + @('App.cs','Language.cs','Library.cs','Queue.cs','QueueFile.cs','Core.cs','WinInput.cs','Main.cs','Session.cs')
 & $csc '/target:winexe' '/out:out\KeyTempo.exe' @common
 if($LASTEXITCODE -ne 0){throw 'Build failed'}
 if($Test){

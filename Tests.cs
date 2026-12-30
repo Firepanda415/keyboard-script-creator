@@ -238,6 +238,81 @@ namespace KeyTempo
             Directory.Delete(home);Directory.Delete(root);
             GC.KeepAlive(another);
         }
+        static void TestQueueFiles()
+        {
+            string root=Path.GetFullPath(Path.Combine("out","queue-files-"+Guid.NewGuid().ToString("N")));
+            string source=Path.Combine(root,"源文件"),portable=Path.Combine(root,"portable"),home=Path.Combine(root,"Scripts");
+            Directory.CreateDirectory(source);Directory.CreateDirectory(portable);
+            string a=Path.Combine(source,"first.json"),b=Path.Combine(source,"second.json");
+            var first=new Macro{Name="按住 E",Target="KeyTempo",Mode="Timed",DurationSec=1,JitterMs=0,
+                Steps=new List<Step>{new Step(0,"Down","E"),new Step(1800,"Up","E")}};
+            var second=new Macro{Name="轻按空格",Target="KeyTempo",Mode="Once",JitterMs=0,Steps=new List<Step>{new Step(10,"Tap","Space")}};
+            Scripts.Write(a,first);Scripts.Write(b,second);
+            var rows=new[]{new LibraryRow(a,first),new LibraryRow(b,second),new LibraryRow(a,first)};
+            string packed=Path.Combine(source,"整套.ktqueue"),linked=Path.Combine(source,"链接.ktqueue"),index=Path.Combine(root,"data.dat");
+            QueueFile.Write(packed,rows,true);QueueFile.Write(linked,rows,false);
+            string body=File.ReadAllText(packed),paths=File.ReadAllText(linked);
+            Check(!body.Contains("first.json") && !body.Contains("second.json") && !body.Contains("Paths") && body.Contains("DelayMs"),"packed document contains steps without original file paths");
+            Check(paths.Contains("first.json") && !paths.Contains("DelayMs") && !paths.Contains("KeyTempo.exe") && !paths.Contains("queue-files-"),"linked document contains relative script paths only");
+            var references=QueueFile.Read(linked);
+            Check(references.Count==3 && references[0].File==a && references[2].Embedded==null,"linked references resolve relative to the queue");
+            second.Steps[0].Key="A";Scripts.Write(b,second);
+            Check(TaskSequence.Load(references)[1].Steps[0].Key=="A","linked playback picks up later file changes");
+            string moved=Path.Combine(portable,"换电脑.ktqueue");
+            File.Move(packed,moved);
+            File.Delete(a);File.Delete(b);
+            var imported=QueueFile.Read(moved);
+            var jobs=TaskSequence.Load(imported);
+            Check(imported.Count==3 && jobs[0]==jobs[2] && jobs[1].Steps[0].Key=="Space" && jobs[0].Target=="KeyTempo","portable queue keeps repeated task order and script snapshots after moving and deleting originals");
+            var fake=new Fake();
+            TaskSequence.CheckTargets(jobs,"KeyTempo");
+            TaskSequence.Run(fake,jobs,i=>{},(r,s)=>{},9);
+            Check(String.Join(" ",fake.events)=="0+69 1000-69 1010+32 1065-32 1065+69 2065-69","packed queue plays without access to original scripts");
+            Fail(()=>QueueFile.Read(linked),"missing link fails before changing loaded tasks");
+            Fail(()=>QueueFile.Write(moved,references,true),"failed export cannot overwrite a valid file");
+            Check(File.ReadAllText(moved)==body,"valid queue unchanged on write failure");
+            string corrupt=Path.Combine(root,"bad.ktqueue");
+            File.WriteAllText(corrupt,body.Replace("\"Version\":1,\"Mode\"","\"Version\":9,\"Mode\""));
+            Fail(()=>QueueFile.Read(corrupt),"unsupported version rejected");
+            File.WriteAllText(corrupt,body.Replace("\"Order\":[0,1,0]","\"Order\":[0,5,0]"));
+            Fail(()=>QueueFile.Read(corrupt),"invalid order rejected");
+            File.WriteAllText(corrupt,paths.Replace("first.json","first.exe"));
+            Fail(()=>QueueFile.Read(corrupt),"linked queues only load JSON scripts");
+            var w=KeyTempo.Main.View("Main.xaml");
+            var screen=new KeyTempo.Main(w,home,moved,index);
+            var editing=KeyTempo.Main.View("Main.xaml");
+            var editor=new KeyTempo.Main(editing,home,null);
+            var title=(TextBox)editing.FindName("ScriptName");
+            title.Text="未保存的修改";
+            ((Button)editing.FindName("LeftClick")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.OpenQueue(moved);
+            ((Button)editing.FindName("LibraryTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(title.Text=="未保存的修改" && editing.Title.StartsWith("*") && ((DataGrid)editing.FindName("Steps")).Items.Count==1,"opening a queue preserves unsaved editor steps and title");
+            var list=(ListBox)w.FindName("TaskList");
+            var format=(ComboBox)w.FindName("QueueFormat");
+            Check(list.Items.Count==3 && ((Button)w.FindName("QueueSave")).IsEnabled && format.SelectedIndex==0,"opening a queue selects its tab and uses packed export by default");
+            Check(Directory.GetFiles(home).Length==0 && ((ListBox)w.FindName("Library")).Items.Count==0,"loading a packed queue never extracts scripts automatically");
+            Fail(()=>screen.OpenQueue(corrupt),"failed import is rejected");
+            Check(list.Items.Count==3 && !((Button)w.FindName("Stop")).IsEnabled,"opening does not start playback, invalid files leave current queue intact");
+            var restored=new ScriptLibrary(home,index);
+            Check(restored.Queue.Count==3 && TaskSequence.Load(restored.Queue)[1].Steps[0].Key=="Space" && restored.Queue[0].Embedded==restored.Queue[2].Embedded,"embedded tasks survive automatic queue restore");
+            format.SelectedIndex=1;
+            ((Button)w.FindName("SwitchLanguage")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(format.SelectedIndex==1 && ((Button)w.FindName("QueueOpen")).Content.ToString()=="Open queue…" && ((ComboBoxItem)format.SelectedItem).Content.ToString()=="Save paths only","English queue file controls preserve export choice");
+            Ui.English=false;
+            string copy=Path.Combine(portable,"again.ktqueue"),exports=QueueFile.NewFolder(copy);
+            Fail(()=>QueueFile.Write(copy,imported,false),"converting snapshots to paths requires explicit extraction");
+            QueueFile.Write(copy,imported,false,exports);
+            var extracted=QueueFile.Read(copy);
+            Check(Directory.GetFiles(exports).Length==2 && extracted[0].File==extracted[2].File && extracted[0].Embedded==null,"export creates one linked script per embedded source");
+            Check(QueueFile.NewFolder(copy)!=exports,"conversion never picks an existing scripts folder");
+            var mixed=new[]{imported[0],extracted[1]};
+            QueueFile.Write(copy,mixed,true);
+            Check(QueueFile.Read(copy).All(x=>x.Embedded!=null),"mixed queue saves as a single portable file");
+            foreach(var path in extracted.Select(x=>x.File).Distinct())File.Delete(path);
+            foreach(var path in new[]{linked,moved,copy,corrupt,index})File.Delete(path);
+            foreach(var dir in new[]{exports,source,portable,home,root})Directory.Delete(dir);
+        }
         [STAThread]
         public static int Main()
         {
@@ -304,7 +379,7 @@ namespace KeyTempo
                 Ui.PreferencePath=Path.GetFullPath(Path.Combine("out","test-language.txt"));
                 Ui.English=false;
                 var app=new Application();
-                TestLibrary();TestQueue();
+                TestLibrary();TestQueue();TestQueueFiles();
                 var w=KeyTempo.Main.View("Main.xaml");
                 var main=new KeyTempo.Main(w,Path.GetFullPath(home),Path.GetFullPath(path));
                 var toggle=(Button)w.FindName("SwitchLanguage");

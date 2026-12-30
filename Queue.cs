@@ -17,12 +17,14 @@ namespace KeyTempo
         {
             if(rows.Count==0)throw new InvalidDataException(Ui.T("请先把脚本拖到任务队列。","Add a script to the queue first."));
             var loaded=new Dictionary<string,Macro>(StringComparer.OrdinalIgnoreCase);
+            var checkedCopies=new HashSet<Macro>();
             var tasks=new Macro[rows.Count];
             for(int i=0;i<rows.Count;i++){
                 var row=rows[i];
                 try{
-                    Macro doc;
-                    if(!loaded.TryGetValue(row.File,out doc)){
+                    Macro doc=row.Embedded;
+                    if(doc!=null){if(checkedCopies.Add(doc))doc.Check(true);}
+                    else if(!loaded.TryGetValue(row.File,out doc)){
                         if(!String.Equals(Path.GetExtension(row.File),".json",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException(Ui.T("请使用 JSON 脚本。","Expected a JSON script."));
                         doc=Scripts.Load(row.File);doc.Check(true);loaded.Add(row.File,doc);
                     }
@@ -65,6 +67,8 @@ namespace KeyTempo
             taskList=Get<ListBox>("TaskList");
             Click("LibraryTab",()=>SetQueue(false));
             Click("QueueTab",()=>SetQueue(true));
+            Click("QueueOpen",BrowseQueue);
+            Click("QueueSave",SaveQueue);
             Click("QueueClear",()=>{scripts.Queue.Clear();TasksChanged(-1);});
             taskList.AddHandler(Button.ClickEvent,new RoutedEventHandler(TaskButton));
             taskList.PreviewKeyDown+=(s,e)=>{
@@ -106,7 +110,7 @@ namespace KeyTempo
             var queue=queueMode?Visibility.Visible:Visibility.Collapsed;
             foreach(string id in new[]{"ScriptSettings","ScriptSteps","ScriptName","SaveAs","Save","Record","Foot"})
                 Get<FrameworkElement>(id).Visibility=editor;
-            foreach(string id in new[]{"QueueTitle","QueueView","QueueFoot"})Get<FrameworkElement>(id).Visibility=queue;
+            foreach(string id in new[]{"QueueTitle","QueueView","QueueFoot","QueueFiles"})Get<FrameworkElement>(id).Visibility=queue;
             Label("RecordHint").SetResourceReference(TextBlock.TextProperty,queueMode?"TextQueueEnter":"TextF8");
             B("Play").SetResourceReference(ContentControl.ContentProperty,queueMode?"TextQueuePlay":"TextPlay");
             StyleTab(B("LibraryTab"),!queueMode);StyleTab(B("QueueTab"),queueMode);
@@ -121,7 +125,7 @@ namespace KeyTempo
             taskList.ItemsSource=rows.ToList();
             taskList.SelectedIndex=Math.Min(selection,rows.Count-1);
             if(taskList.SelectedItem!=null)taskList.ScrollIntoView(taskList.SelectedItem);
-            B("QueueClear").IsEnabled=rows.Count>0;
+            B("QueueSave").IsEnabled=B("QueueClear").IsEnabled=rows.Count>0;
             Get<StackPanel>("EmptyQueue").Visibility=rows.Count==0?Visibility.Visible:Visibility.Collapsed;
             Label("QueueTitle").Text=Ui.F("任务队列  ·  {0} 项",rows.Count==1?"Queue  ·  {0} task":"Queue  ·  {0} tasks",rows.Count);
             B("QueueTab").Content=Ui.T("任务队列","Queue")+(rows.Count==0?"":" "+rows.Count);

@@ -64,10 +64,15 @@ namespace KeyTempo
             r["TextQueueTip"]=T("拖入或点击常用脚本添加任务。上下拖动调整顺序，同一脚本可添加多次。","Drag or click scripts on the left to add tasks. Drag to reorder. You can repeat a script.");
             r["TextQueueHint"]=T("每项使用文件中已保存的时长或次数，完成后自动运行下一项。","Each task uses its saved duration or count, then the next task starts automatically.");
             r["TextQueueClear"]=T("清空队列","Clear queue");
+            r["TextQueueOpen"]=T("打开队列…","Open queue…");
+            r["TextQueueSave"]=T("保存队列…","Save queue…");
+            r["TextQueuePacked"]=T("打包完整脚本","Pack scripts");
+            r["TextQueueLinked"]=T("仅保存路径","Save paths only");
+            r["TextQueueFormat"]=T("打包完整脚本可单文件迁移。仅保存路径会在回放时读取原脚本。","Pack scripts for a portable file. Save paths only to read the original scripts at playback.");
             r["TextQueueRemove"]=T("移出队列","Remove task");
             r["TextQueueAdd"]=T("加入任务队列","Add to queue");
             r["TextQueueEnter"]=T("Enter   添加选中的脚本","Enter   Add selected script");
-            r["TextQueueFoot"]=T("队列自动保存。F10 停止整个队列，切换目标窗口也会停止。","Queue saved automatically. F10 or switching windows stops the whole queue.");
+            r["TextQueueFoot"]=T("本机自动记住队列。Ctrl+S 另存队列文件，Ctrl+O 打开。F10 停止整个队列。","The current queue is remembered locally. Ctrl+S saves a copy. Ctrl+O opens a queue. F10 stops it.");
             r["TextEmptyLibrary"]=T("打开或保存的脚本会列在这里","Open or save a script to add it here.");
             r["TextRemoveLibrary"]=T("从脚本库移除，保留原文件","Remove from library and keep the file");
             r["TextOpen"]=T("打开脚本…","Open script…");

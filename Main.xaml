@@ -129,6 +129,14 @@
    <DockPanel Margin="0,0,0,13">
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
      <Button x:Name="SwitchLanguage" Content="{DynamicResource TextSwitch}" ToolTip="{DynamicResource TextSwitchTip}" Padding="13,5" Foreground="#087567"/>
+     <StackPanel x:Name="QueueFiles" Visibility="Collapsed" Orientation="Horizontal" VerticalAlignment="Center">
+      <Button Name="QueueOpen" Content="{DynamicResource TextQueueOpen}" Margin="8,0,8,0" ToolTip="Ctrl+O"/>
+      <ComboBox Name="QueueFormat" SelectedIndex="0" Width="146" Height="32" ToolTip="{DynamicResource TextQueueFormat}">
+       <ComboBoxItem Content="{DynamicResource TextQueuePacked}"/>
+       <ComboBoxItem Content="{DynamicResource TextQueueLinked}"/>
+      </ComboBox>
+      <Button Name="QueueSave" Content="{DynamicResource TextQueueSave}" Foreground="White" Background="#203E54" BorderBrush="#203E54" Margin="8,0,0,0" ToolTip="Ctrl+S"/>
+     </StackPanel>
      <Button x:Name="SaveAs" Content="{DynamicResource TextSaveAs}" Margin="10,0,8,0"/>
      <Button x:Name="Save" Content="{DynamicResource TextSave}" Background="#203E54" Foreground="White" BorderBrush="#203E54" Padding="19,6"/>
     </StackPanel>
@@ -244,11 +252,14 @@
       <Grid>
        <ListBox Name="TaskList" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
         <ListBox.ItemTemplate><DataTemplate>
-         <Grid ToolTip="{Binding File}" Margin="12,8">
+         <Grid ToolTip="{Binding SourceTip}" Margin="12,7">
           <Grid.ColumnDefinitions><ColumnDefinition Width="31"/><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="126"/><ColumnDefinition Width="116"/></Grid.ColumnDefinitions>
           <TextBlock Text="↕" FontSize="18" Foreground="#7E95A7"/>
           <Border Grid.Column="1" Width="34" Height="32" Background="#DDF1EE" CornerRadius="6" HorizontalAlignment="Left"><TextBlock Text="{Binding Number}" Foreground="#126559" FontWeight="SemiBold" HorizontalAlignment="Center"/></Border>
-          <TextBlock Grid.Column="2" Margin="0,0,12,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+          <StackPanel Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center">
+           <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+           <TextBlock Text="{Binding SourceLabel}" Foreground="#577389" FontSize="11" Margin="0,2,0,0"/>
+          </StackPanel>
           <TextBlock Grid.Column="3" Text="{Binding Note}" TextTrimming="CharacterEllipsis" Foreground="#456278" FontSize="13"/>
           <TextBlock Grid.Column="4" Text="{Binding AppName}" Margin="6,0" TextTrimming="CharacterEllipsis" FontSize="13" Foreground="#456278"/>
           <StackPanel Orientation="Horizontal" Grid.Column="5" HorizontalAlignment="Right">
